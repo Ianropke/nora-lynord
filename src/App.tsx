@@ -1,4 +1,4 @@
-import React, {
+import {
   useState,
   useCallback,
   useEffect,
@@ -6,34 +6,54 @@ import React, {
   useMemo,
 } from "react";
 import {
-  Star,
   BookOpen,
-  Gamepad2,
   ChevronRight,
   Volume2,
   ArrowLeft,
   Trophy,
-  CheckCircle2,
-  Heart,
   Target,
   Layers,
-  Cloud,
   Type,
-  Fish,
   Train,
   Zap,
-  Shield,
-  Home,
   Check,
   Lock,
-  RotateCcw
+  RotateCcw,
+  Flame,
+  Swords,
+  Search,
+  Eye,
+  Sparkles,
+  Brain,
+  Crown,
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { worlds, regions, type World } from "./data/words";
+import { stories } from "./data/stories";
+import { mathQuizzes } from "./data/math";
 import { useProgress } from "./hooks/useProgress";
-import { playWord, stopAudio, preloadWords } from "./hooks/useAudio";
+import {
+  playWord,
+  stopAudio,
+  preloadWords,
+  unlockAudio,
+  playCorrectSound,
+  playWrongSound,
+} from "./hooks/useAudio";
+import { shuffle } from "./utils/shuffle";
+import {
+  getPhonicsTip,
+  selectSmartDistractors,
+} from "./utils/danishPhonics";
+import {
+  BOX_LABELS,
+  getCompanionEvolution,
+  getLocalDateKey,
+  getWorldMasterySummary,
+  selectDailyMissionWords,
+} from "./utils/spacedRepetition";
 
-
+import { Pokeball, CompanionBadge, SyllableWord } from "./components/VisualParts";
 import { TrophyCabinet } from "./components/TrophyCabinet";
 import { MemoryGame } from "./components/MemoryGame";
 import { SpellWordGame } from "./components/SpellWordGame";
@@ -44,7 +64,9 @@ import { MathShelf } from "./components/MathShelf";
 import { MathQuiz } from "./components/MathQuiz";
 import { TimesTableShelf } from "./components/TimesTableShelf";
 import { TimesTableGame } from "./components/TimesTableGame";
-
+import { BossBattleGame } from "./components/BossBattleGame";
+import { SentenceDetectiveGame } from "./components/SentenceDetectiveGame";
+import { DailyMissionGame } from "./components/DailyMissionGame";
 
 type Screen =
   | { type: "home" }
@@ -54,43 +76,30 @@ type Screen =
   | { type: "memory"; worldId: number }
   | { type: "spell"; worldId: number }
   | { type: "train"; worldId: number }
+  | { type: "boss"; worldId: number }
+  | { type: "sentence"; worldId: number }
+  | { type: "daily-mission"; mode: "daily" | "clinic" }
   | { type: "trophy-cabinet" }
   | { type: "story-shelf" }
   | { type: "story-reader"; storyId: string }
   | { type: "math-shelf" }
   | { type: "math-quiz"; quizId: string }
   | { type: "times-table-shelf" }
-  | { type: "times-table-game"; tableId: number; mode: "mult" | "count" };
+  | { type: "times-table-game"; tableId: number; mode: "mult" | "count" | "mixed" };
 
 // ────────────────────────────────────────────────────────────
-// Pokéball SVG component
-// ────────────────────────────────────────────────────────────
-function Pokeball({ className = "", size = 24 }: { className?: string; size?: number }) {
-  return (
-    <svg viewBox="0 0 100 100" width={size} height={size} className={className}>
-      <circle cx="50" cy="50" r="48" fill="#E3350D" stroke="#222" strokeWidth="4" />
-      <rect x="2" y="48" width="96" height="4" fill="#222" />
-      <circle cx="50" cy="50" r="48" fill="white" clipPath="inset(50% 0 0 0)" stroke="#222" strokeWidth="4" />
-      <rect x="2" y="48" width="96" height="4" fill="#222" />
-      <circle cx="50" cy="50" r="16" fill="white" stroke="#222" strokeWidth="4" />
-      <circle cx="50" cy="50" r="8" fill="#222" />
-    </svg>
-  );
-}
-
-// ────────────────────────────────────────────────────────────
-// Floating Pokéball particles
+// Floating ambient stardust / Pokéballs
 // ────────────────────────────────────────────────────────────
 function FloatingParticles() {
   const particles = useMemo(() => {
-    return Array.from({ length: 12 }, (_, i) => ({
+    return Array.from({ length: 10 }, (_, i) => ({
       id: i,
-      left: Math.random() * 100,
-      top: Math.random() * 100,
-      size: 8 + Math.random() * 12,
-      delay: Math.random() * 5,
-      duration: 5 + Math.random() * 4,
-      opacity: 0.06 + Math.random() * 0.08,
+      left: (i * 11 + 5) % 95,
+      top: (i * 19 + 8) % 90,
+      size: 10 + (i % 4) * 4,
+      delay: (i % 5) * 0.8,
+      duration: 5 + (i % 4) * 1.5,
+      opacity: 0.05 + (i % 3) * 0.025,
     }));
   }, []);
 
@@ -116,7 +125,7 @@ function FloatingParticles() {
 }
 
 // ────────────────────────────────────────────────────────────
-// Badge counter (replaces star counter)
+// Badge counter (Stars / Zap)
 // ────────────────────────────────────────────────────────────
 function BadgeCounter({ count }: { count: number }) {
   const [animate, setAnimate] = useState(false);
@@ -125,19 +134,19 @@ function BadgeCounter({ count }: { count: number }) {
   useEffect(() => {
     if (count > prevCount.current) {
       setAnimate(true);
-      setTimeout(() => setAnimate(false), 600);
+      const t = setTimeout(() => setAnimate(false), 600);
+      prevCount.current = count;
+      return () => clearTimeout(t);
     }
     prevCount.current = count;
   }, [count]);
 
   return (
-    <div className="flex items-center gap-2 badge-counter rounded-full px-4 py-2 shadow-lg">
+    <div className="flex items-center gap-1.5 badge-counter rounded-full px-3.5 py-1.5 shadow-lg">
       <Zap
-        className={`w-5 h-5 fill-current ${
-          animate ? "animate-bounce-star" : ""
-        }`}
+        className={`w-4 h-4 fill-current ${animate ? "animate-bounce-star" : ""}`}
       />
-      <span className="text-lg font-black">{count}</span>
+      <span className="text-base font-black">{count}</span>
     </div>
   );
 }
@@ -158,7 +167,7 @@ function BackButton({ onClick }: { onClick: () => void }) {
 }
 
 // ────────────────────────────────────────────────────────────
-// HOME SCREEN
+// HOME SCREEN (Cosmic Pokédex Hub)
 // ────────────────────────────────────────────────────────────
 function HomeScreen({
   onSelectWorld,
@@ -166,6 +175,8 @@ function HomeScreen({
   onOpenStories,
   onOpenMath,
   onOpenTimesTables,
+  onOpenDailyMission,
+  onOpenClinic,
   progress,
 }: {
   onSelectWorld: (worldId: number) => void;
@@ -173,14 +184,35 @@ function HomeScreen({
   onOpenStories: () => void;
   onOpenMath: () => void;
   onOpenTimesTables: () => void;
+  onOpenDailyMission: () => void;
+  onOpenClinic: () => void;
   progress: ReturnType<typeof useProgress>["progress"];
 }) {
-  const [selectedRegionId, setSelectedRegionId] = useState(regions[0].id);
+  const firstRegion = regions[0];
+  const [selectedRegionId, setSelectedRegionId] = useState(firstRegion ? firstRegion.id : "kanto");
+
+  const todayKey = getLocalDateKey();
+  const isDailyDoneToday = progress.dailyCompletedDate === todayKey;
+  const companion = getCompanionEvolution(progress.companionId, progress.stars);
+  const dailyPreview = useMemo(
+    () =>
+      selectDailyMissionWords(
+        progress.unlockedWorlds,
+        progress.hardWords,
+        progress.wordMastery,
+        5
+      ),
+    [progress.unlockedWorlds, progress.hardWords, progress.wordMastery]
+  );
+
+  const activeRegion = regions.find((r) => r.id === selectedRegionId);
+  const regionCompletedCount =
+    activeRegion?.worlds.filter((w) => progress.completedWorlds.includes(w.id)).length ?? 0;
 
   return (
-    <div className="min-h-full px-4 py-6 pb-20">
+    <div className="min-h-full px-4 py-5 pb-20">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6 animate-slide-up">
+      <div className="flex items-center justify-between mb-4 animate-slide-up">
         <div>
           <div className="flex items-center gap-2">
             <Pokeball size={28} />
@@ -188,99 +220,202 @@ function HomeScreen({
               Noras Pokédex
             </h1>
           </div>
-          <p className="text-white/40 text-sm mt-1 ml-1">
+          <p className="text-white/55 text-xs font-bold mt-0.5 ml-1">
             {progress.completedWorlds.length} / {worlds.length} badges optjent
           </p>
         </div>
-        <div className="flex flex-col items-end gap-2">
+
+        <div className="flex items-center gap-2">
+          {progress.dailyStreak > 0 && (
+            <div
+              className="flex items-center gap-1 bg-orange-500/20 border border-orange-400/40 text-orange-200 px-2.5 py-1.5 rounded-full text-xs font-black"
+              title="Daglig træningsserie"
+            >
+              <Flame className="w-3.5 h-3.5 text-orange-400 fill-orange-400" />
+              {progress.dailyStreak}
+            </div>
+          )}
           <BadgeCounter count={progress.stars} />
-          <button 
+        </div>
+      </div>
+
+      {/* Evolving Companion Trainer Card */}
+      <div className="glass-strong rounded-3xl p-4 mb-4 animate-slide-up pokeball-bg border border-white/15">
+        <div className="flex items-center gap-3.5">
+          <button
             onClick={onOpenTrophies}
-            className="flex items-center gap-2 bg-gradient-to-r from-yellow-400 to-orange-500 text-gray-900 px-5 py-2.5 rounded-full text-sm font-black shadow-[0_0_15px_rgba(250,204,21,0.4)] hover:shadow-[0_0_25px_rgba(250,204,21,0.6)] hover:scale-105 active:scale-95 transition-all"
+            aria-label="Åbn Præmieskab og vælg makker"
+            className="shrink-0 hover:scale-105 active:scale-95 transition-transform"
           >
-            <Trophy className="w-5 h-5 fill-current" />
-            Præmieskab!
+            <CompanionBadge companionId={progress.companionId} stars={progress.stars} size="md" />
+          </button>
+
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2">
+              <p className="font-black text-white text-base truncate">
+                Nora & {companion.current.name}
+              </p>
+            </div>
+            <p className="text-xs text-amber-200/90 font-bold truncate">
+              {companion.current.title} · {companion.current.motto}
+            </p>
+            {companion.next && (
+              <div className="mt-2">
+                <div className="flex items-center justify-between gap-2 text-[10px] font-bold text-white/70 mb-1">
+                  <span className="truncate">Næste: {companion.next.emoji} {companion.next.name}</span>
+                  <span className="whitespace-nowrap shrink-0 text-amber-200">{progress.stars}/{companion.next.minStars} ⭐</span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-amber-300 to-orange-500 transition-all duration-500"
+                    style={{ width: `${companion.progressToNext}%` }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <button
+            onClick={onOpenTrophies}
+            className="btn-touch shrink-0 flex flex-col items-center justify-center bg-gradient-to-b from-amber-300 to-orange-500 text-slate-950 px-3 py-2 rounded-2xl text-[11px] font-black shadow-lg hover:brightness-105"
+          >
+            <Trophy className="w-4 h-4 mb-0.5" />
+            Præmier
           </button>
         </div>
       </div>
 
-      {/* Trainer card */}
-      <div className="glass rounded-2xl p-4 mb-5 animate-slide-up pokeball-bg border border-white/10 shadow-xl">
-        <div className="flex items-center gap-3">
-          <div className="bg-gradient-to-br from-yellow-400 to-orange-500 rounded-xl p-2.5 shadow-lg relative overflow-hidden">
-            <div className="absolute inset-0 bg-white/20 animate-pulse-slow"></div>
-            <Shield className="w-6 h-6 text-white relative z-10" />
+      {/* Adaptive Daily Mission Hero Card (Spaced Repetition + Interleaving) */}
+      <button
+        onClick={onOpenDailyMission}
+        className={`w-full btn-touch rounded-3xl p-4 mb-4 text-left relative overflow-hidden border transition-all animate-slide-up ${
+          isDailyDoneToday
+            ? "bg-gradient-to-r from-emerald-600/80 via-teal-600/80 to-cyan-600/80 border-emerald-300/40 shadow-lg"
+            : "bg-gradient-to-r from-amber-400 via-orange-500 to-pink-500 border-amber-200/50 shadow-[0_10px_28px_rgba(249,115,22,0.32)] hover:brightness-105"
+        }`}
+      >
+        <div className="flex items-center justify-between gap-3 relative z-10">
+          <div className="flex items-center gap-3">
+            <div
+              className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shadow-inner ${
+                isDailyDoneToday ? "bg-white/20" : "bg-black/15"
+              }`}
+            >
+              {isDailyDoneToday ? "✅" : "🧠"}
+            </div>
+            <div>
+              <span
+                className={`block font-black text-base ${
+                  isDailyDoneToday ? "text-white" : "text-slate-950"
+                }`}
+              >
+                {isDailyDoneToday ? "Dagens Træning Klaret!" : "Dagens Smart-Træning ⚡"}
+              </span>
+              <span
+                className={`block text-xs font-bold mt-0.5 ${
+                  isDailyDoneToday ? "text-emerald-100" : "text-slate-900/80"
+                }`}
+              >
+                {isDailyDoneToday
+                  ? "Flot holdt serie! Tryk for en ekstra bonus-runde"
+                  : `${dailyPreview.words.length} tilpassede ord + 2 regnestykker (+15 ⭐)`}
+              </span>
+            </div>
           </div>
-          <div>
-            <p className="font-extrabold text-white text-lg">Træner Nora</p>
-            <p className="text-xs text-white/60">
-              {progress.completedWorlds.length === 0
-                ? "Begynder – start dit eventyr!"
-                : progress.completedWorlds.length < 6
-                ? "Ord-Træner i træning! 💪"
-                : progress.completedWorlds.length < 12
-                ? "Erfaren Ord-Mester! ⚡"
-                : "Pokémon Ord-Champion! 🏆"}
-            </p>
-          </div>
+          <ChevronRight
+            className={`w-5 h-5 shrink-0 ${
+              isDailyDoneToday ? "text-white/80" : "text-slate-950/75"
+            }`}
+          />
         </div>
+      </button>
+
+      {/* 2x2 Learning Hub Bento Grid */}
+      <div className="grid grid-cols-2 gap-3 mb-5 animate-slide-up">
+        <button
+          onClick={onOpenStories}
+          className="btn-touch bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl p-3.5 text-left border border-white/15 shadow-lg hover:brightness-110 transition-all relative overflow-hidden"
+        >
+          <div className="flex items-center justify-between mb-2">
+            <BookOpen className="w-6 h-6 text-amber-200" />
+            <span className="text-[10px] font-black bg-black/20 px-2 py-0.5 rounded-full">
+              {progress.completedStories.length}/{stories.length}
+            </span>
+          </div>
+          <span className="block font-black text-sm leading-tight">Noras Læsehjørne</span>
+          <span className="block text-[11px] text-white/80 font-semibold mt-0.5">
+            Historier & quiz 📚
+          </span>
+        </button>
+
+        <button
+          onClick={onOpenMath}
+          className="btn-touch bg-gradient-to-br from-sky-500 to-indigo-600 text-white rounded-2xl p-3.5 text-left border border-white/15 shadow-lg hover:brightness-110 transition-all relative overflow-hidden"
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xl">🧮</span>
+            <span className="text-[10px] font-black bg-black/20 px-2 py-0.5 rounded-full">
+              {progress.completedMathQuizzes.length}/{mathQuizzes.length}
+            </span>
+          </div>
+          <span className="block font-black text-sm leading-tight">Noras Regnehjørne</span>
+          <span className="block text-[11px] text-white/80 font-semibold mt-0.5">
+            Med 10-ramme 💡
+          </span>
+        </button>
+
+        <button
+          onClick={onOpenTimesTables}
+          className="btn-touch bg-gradient-to-br from-purple-500 to-pink-600 text-white rounded-2xl p-3.5 text-left border border-white/15 shadow-lg hover:brightness-110 transition-all relative overflow-hidden"
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xl">✖️</span>
+            <span className="text-[10px] font-black bg-black/20 px-2 py-0.5 rounded-full">
+              {(progress.completedTimesTables.length + progress.completedTimesTablesCount.length)}/40
+            </span>
+          </div>
+          <span className="block font-black text-sm leading-tight">Noras Tabeller</span>
+          <span className="block text-[11px] text-white/80 font-semibold mt-0.5">
+            Gitter & Lyn-Duel ⚡
+          </span>
+        </button>
+
+        <button
+          onClick={onOpenClinic}
+          className="btn-touch bg-gradient-to-br from-rose-500 to-orange-600 text-white rounded-2xl p-3.5 text-left border border-white/15 shadow-lg hover:brightness-110 transition-all relative overflow-hidden"
+        >
+          <div className="flex items-center justify-between mb-2">
+            <Brain className="w-6 h-6 text-amber-200" />
+            <span className="text-[10px] font-black bg-black/20 px-2 py-0.5 rounded-full">
+              {progress.hardWords.length > 0 ? `${progress.hardWords.length} svære` : "Klar"}
+            </span>
+          </div>
+          <span className="block font-black text-sm leading-tight">Ord-Klinik</span>
+          <span className="block text-[11px] text-white/80 font-semibold mt-0.5">
+            Styrk drille-ord 💪
+          </span>
+        </button>
       </div>
 
-      {/* Læsehjørne Knap */}
-      <button
-        onClick={onOpenStories}
-        className="w-full btn-touch bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-2xl p-4 mb-5 font-black text-lg flex items-center justify-between border border-white/10 shadow-lg hover:shadow-xl hover:brightness-110 active:scale-[0.98] transition-all animate-slide-up"
-      >
-        <div className="flex items-center gap-3">
-          <BookOpen className="w-7 h-7 text-yellow-300 fill-current animate-pulse-slow" />
-          <div className="text-left">
-            <span className="block font-black text-white text-base">Noras Læsehjørne 📚</span>
-            <span className="block text-[11px] text-white/80 font-bold mt-0.5">Læs sjove historier med dine ord!</span>
-          </div>
-        </div>
-        <ChevronRight className="w-5 h-5 text-white/70" />
-      </button>
-
-      {/* Regnehjørne Knap */}
-      <button
-        onClick={onOpenMath}
-        className="w-full btn-touch bg-gradient-to-r from-blue-500 to-indigo-500 text-white rounded-2xl p-4 mb-5 font-black text-lg flex items-center justify-between border border-white/10 shadow-lg hover:shadow-xl hover:brightness-110 active:scale-[0.98] transition-all animate-slide-up"
-      >
-        <div className="flex items-center gap-3">
-          <span className="text-2xl animate-pulse-slow">🧮</span>
-          <div className="text-left">
-            <span className="block font-black text-white text-base">Noras Regnehjørne</span>
-            <span className="block text-[11px] text-white/80 font-bold mt-0.5">Træn matematik og få stjerner!</span>
-          </div>
-        </div>
-        <ChevronRight className="w-5 h-5 text-white/70" />
-      </button>
-
-      {/* Tabeller Knap */}
-      <button
-        onClick={onOpenTimesTables}
-        className="w-full btn-touch bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-2xl p-4 mb-5 font-black text-lg flex items-center justify-between border border-white/10 shadow-lg hover:shadow-xl hover:brightness-110 active:scale-[0.98] transition-all animate-slide-up"
-      >
-        <div className="flex items-center gap-3">
-          <span className="text-2xl animate-pulse-slow">✖️</span>
-          <div className="text-left">
-            <span className="block font-black text-white text-base">Noras Tabeller</span>
-            <span className="block text-[11px] text-white/80 font-bold mt-0.5">Lær at gange og få stjerner!</span>
-          </div>
-        </div>
-        <ChevronRight className="w-5 h-5 text-white/70" />
-      </button>
-
       {/* Region Tabs */}
-      <div className="flex gap-2 mb-4 overflow-x-auto pb-2 scrollbar-hide animate-slide-up">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-xs font-black uppercase tracking-widest text-white/55">
+          Ord-Eventyr · Regioner
+        </span>
+        <span className="text-xs font-bold text-amber-300">
+          {regionCompletedCount} / {activeRegion?.worlds.length ?? 12} klaret
+        </span>
+      </div>
+
+      <div className="flex gap-2 mb-4 overflow-x-auto pb-1.5 scrollbar-hide animate-slide-up">
         {regions.map((region) => (
           <button
             key={region.id}
             onClick={() => setSelectedRegionId(region.id)}
-            className={`whitespace-nowrap px-4 py-2 rounded-xl font-bold text-sm transition-all ${
+            className={`whitespace-nowrap px-4 py-2 rounded-xl font-extrabold text-xs sm:text-sm transition-all ${
               selectedRegionId === region.id
-                ? "bg-white text-purple-900 shadow-md scale-105"
-                : "bg-white/10 text-white/60 hover:bg-white/20"
+                ? "bg-white text-indigo-950 shadow-lg scale-[1.03]"
+                : "glass text-white/70 hover:bg-white/15"
             }`}
           >
             {region.name}
@@ -290,9 +425,12 @@ function HomeScreen({
 
       {/* Route Grid */}
       <div className="grid grid-cols-2 gap-3">
-        {regions.find(r => r.id === selectedRegionId)?.worlds.map((world, i) => {
+        {activeRegion?.worlds.map((world, i) => {
           const isUnlocked = progress.unlockedWorlds.includes(world.id);
           const isCompleted = progress.completedWorlds.includes(world.id);
+          const isBossDone = progress.bossDefeatedWorlds.includes(world.id);
+          const mastery = getWorldMasterySummary(world.words, progress.wordMastery);
+
           return (
             <button
               key={world.id}
@@ -300,35 +438,61 @@ function HomeScreen({
               disabled={!isUnlocked}
               className={`
                 btn-touch rounded-2xl p-4 text-left relative overflow-hidden
-                animate-pop-in stagger-${i + 1}
-                ${isUnlocked ? `world-${(world.id - 1) % 12 + 1} shadow-lg hover:shadow-xl hover:scale-[1.03]` : "bg-black/30 border border-white/5"}
+                animate-pop-in stagger-${(i % 12) + 1} border
+                ${
+                  isUnlocked
+                    ? `world-${((world.id - 1) % 12) + 1} border-white/20 shadow-lg hover:shadow-xl hover:scale-[1.02]`
+                    : "bg-slate-900/60 border-white/5"
+                }
                 transition-all duration-200
               `}
-              style={{ opacity: 0 }}
               id={`world-${world.id}`}
             >
-              {/* Badge earned */}
-              {isCompleted && (
-                <div className="absolute top-2.5 right-2.5 bg-yellow-400 rounded-full p-1 shadow">
-                  <Trophy className="w-3.5 h-3.5 text-gray-900" />
-                </div>
-              )}
+              {/* Status Badges */}
+              <div className="absolute top-2.5 right-2.5 flex items-center gap-1">
+                {isBossDone && (
+                  <div className="bg-amber-300 rounded-full p-1 shadow" title="Boss besejret!">
+                    <Crown className="w-3.5 h-3.5 text-slate-950" />
+                  </div>
+                )}
+                {isCompleted && (
+                  <div className="bg-yellow-400 rounded-full p-1 shadow" title="Rute klaret!">
+                    <Trophy className="w-3.5 h-3.5 text-slate-950" />
+                  </div>
+                )}
+              </div>
 
-              {/* Lock */}
               {!isUnlocked && (
-                <div className="absolute inset-0 flex items-center justify-center bg-black/20">
-                  <Lock className="w-8 h-8 text-white/30" />
+                <div className="absolute inset-0 flex items-center justify-center bg-black/25">
+                  <Lock className="w-7 h-7 text-white/35" />
                 </div>
               )}
 
               <div className={!isUnlocked ? "opacity-30 grayscale" : ""}>
-                <span className="text-3xl block mb-1.5 drop-shadow-sm">{world.emoji}</span>
-                <h2 className="text-sm font-extrabold leading-tight text-white drop-shadow-md">
+                <span className="text-3xl block mb-1 drop-shadow-sm">{world.emoji}</span>
+                <h2 className="text-sm font-black leading-tight text-white drop-shadow-sm">
                   {world.name}
                 </h2>
-                <p className="text-[11px] text-white/80 mt-0.5 font-medium">
+                <p className="text-[11px] text-white/85 mt-0.5 font-semibold">
                   Rute {world.id} · {world.words.length} ord
                 </p>
+
+                {/* Live Word Mastery Mini-Bar */}
+                {isUnlocked && (
+                  <div className="mt-2.5">
+                    <div className="w-full h-1.5 rounded-full bg-black/25 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-white/90 transition-all duration-500"
+                        style={{
+                          width: `${Math.max(
+                            isCompleted ? 100 : 0,
+                            Math.round((mastery.practicedCount / mastery.total) * 100)
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
             </button>
           );
@@ -339,84 +503,134 @@ function HomeScreen({
 }
 
 // ────────────────────────────────────────────────────────────
-// WORLD MENU (Select mode)
+// WORLD MENU (Select mode — now with Boss Arena & Sentence Detective!)
 // ────────────────────────────────────────────────────────────
 function WorldMenuScreen({
   world,
+  progress,
   onBack,
   onSelectMode,
 }: {
   world: World;
+  progress: ReturnType<typeof useProgress>["progress"];
   onBack: () => void;
-  onSelectMode: (mode: "listen" | "find" | "memory" | "spell" | "train") => void;
+  onSelectMode: (mode: "listen" | "find" | "memory" | "spell" | "train" | "boss" | "sentence") => void;
 }) {
+  const isBossDefeated = progress.bossDefeatedWorlds.includes(world.id);
+
   const modes = [
     {
       key: "listen" as const,
       icon: BookOpen,
       title: "Lyt og Lær",
-      desc: "Tryk på ordene og hør dem",
-      gradient: "from-blue-600 to-cyan-500",
+      desc: "Hør ordene med Stavelses-briller & lydtips",
+      gradient: "from-sky-500 to-cyan-600",
     },
     {
       key: "find" as const,
       icon: Target,
       title: "Fang Ordet!",
-      desc: "Find det rigtige ord",
-      gradient: "from-red-600 to-orange-500",
+      desc: "Find det rigtige ord & byg combo",
+      gradient: "from-rose-500 to-orange-500",
     },
     {
-      key: "memory" as const,
-      icon: Layers,
-      title: "Vendespil",
-      desc: "Find to ens ord",
-      gradient: "from-green-500 to-emerald-400",
+      key: "sentence" as const,
+      icon: Search,
+      title: "Sætnings-Detektiv",
+      desc: "Sæt det rigtige ord ind i en dansk sætning!",
+      gradient: "from-teal-500 to-emerald-600",
+      badge: "NY",
     },
     {
       key: "spell" as const,
       icon: Type,
       title: "Stav Ordet",
-      desc: "Byg ordet rigtigt",
-      gradient: "from-indigo-500 to-purple-500",
+      desc: "Byg ordet med smart bogstav-hjælp",
+      gradient: "from-indigo-500 to-purple-600",
+    },
+    {
+      key: "memory" as const,
+      icon: Layers,
+      title: "Vendespil",
+      desc: "Find to ens ord og styrk hukommelsen",
+      gradient: "from-emerald-500 to-green-600",
     },
     {
       key: "train" as const,
       icon: Train,
       title: "Ord-Toget",
-      desc: "Fyld vognen med ordet",
-      gradient: "from-green-400 to-yellow-500",
+      desc: "Fyld vognen med det rigtige ord",
+      gradient: "from-amber-500 to-yellow-600",
     },
   ];
 
   return (
-    <div className="min-h-full px-4 py-6">
+    <div className="min-h-full px-4 py-6 pb-16">
       {/* Header */}
-      <div className="flex items-center gap-4 mb-6 animate-slide-up">
+      <div className="flex items-center gap-4 mb-5 animate-slide-up">
         <BackButton onClick={onBack} />
         <div>
-          <h1 className="text-xl font-black">
+          <h1 className="text-xl font-black text-white">
             {world.emoji} {world.name}
           </h1>
-          <p className="text-white/40 text-sm">Rute {world.id} · Vælg en øvelse</p>
+          <p className="text-white/55 text-sm font-semibold">Rute {world.id} · Vælg en øvelse</p>
         </div>
       </div>
 
-      {/* Words preview */}
-      <div className="glass rounded-2xl p-4 mb-6 animate-pop-in pokeball-bg">
-        <p className="text-xs text-white/40 uppercase tracking-widest mb-3">
-          Ord i denne rute
+      {/* Words preview with Leitner mastery dots */}
+      <div className="glass-strong rounded-2xl p-4 mb-5 animate-pop-in pokeball-bg border border-white/15">
+        <p className="text-[11px] font-black text-white/55 uppercase tracking-widest mb-2.5">
+          Ord i denne rute (tryk for at høre)
         </p>
         <div className="flex flex-wrap gap-2">
-          {world.words.map((w) => (
-            <span
-              key={w.id}
-              className="bg-white/10 rounded-full px-3 py-1 text-sm font-semibold"
-            >
-              {w.text}
-            </span>
-          ))}
+          {world.words.map((w) => {
+            const box = progress.wordMastery[w.text.toLowerCase()]?.box ?? 0;
+            const dotColor =
+              box >= 4
+                ? "bg-emerald-400"
+                : box >= 2
+                ? "bg-sky-400"
+                : box === 1
+                ? "bg-amber-400"
+                : "bg-white/25";
+            return (
+              <button
+                key={w.id}
+                onClick={() => playWord(w.text)}
+                className="bg-white/10 hover:bg-white/20 active:scale-95 transition rounded-full px-3 py-1 text-sm font-bold flex items-center gap-1.5 border border-white/10"
+              >
+                <span className={`w-2 h-2 rounded-full ${dotColor}`} />
+                {w.text}
+              </button>
+            );
+          })}
         </div>
       </div>
+
+      {/* Featured Boss Arena Challenge */}
+      <button
+        onClick={() => onSelectMode("boss")}
+        id="mode-boss"
+        className="btn-touch w-full rounded-2xl p-4 mb-4 flex items-center gap-4 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-600 text-slate-950 shadow-[0_8px_24px_rgba(244,63,94,0.32)] hover:brightness-105 transition-all border border-amber-200/50"
+      >
+        <div className="bg-black/15 rounded-xl p-3">
+          <Swords className="w-6 h-6 text-slate-950" />
+        </div>
+        <div className="text-left flex-1">
+          <div className="flex items-center gap-2">
+            <h3 className="text-lg font-black">Boss-Kamp: Lyn-Arena!</h3>
+            {isBossDefeated && (
+              <span className="bg-slate-950/20 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full">
+                👑 KLARET
+              </span>
+            )}
+          </div>
+          <p className="text-slate-950/80 text-xs font-bold">
+            Udfordr rutens vilde Boss med din makker! (+12 ⭐)
+          </p>
+        </div>
+        <ChevronRight className="w-5 h-5 text-slate-950/70" />
+      </button>
 
       {/* Mode cards */}
       <div className="space-y-3">
@@ -425,23 +639,29 @@ function WorldMenuScreen({
             key={mode.key}
             onClick={() => onSelectMode(mode.key)}
             className={`
-              btn-touch w-full rounded-2xl p-5 flex items-center gap-4
+              btn-touch w-full rounded-2xl p-4 flex items-center gap-4
               bg-gradient-to-r ${mode.gradient}
-              shadow-lg hover:shadow-xl hover:scale-[1.02]
+              shadow-lg hover:shadow-xl hover:scale-[1.01] border border-white/15
               transition-all duration-200
               animate-pop-in stagger-${i + 2}
             `}
-            style={{ opacity: 0 }}
             id={`mode-${mode.key}`}
           >
             <div className="bg-white/20 rounded-xl p-3">
               <mode.icon className="w-6 h-6 text-white" />
             </div>
             <div className="text-left flex-1">
-              <h3 className="text-lg font-extrabold">{mode.title}</h3>
-              <p className="text-white/80 text-sm">{mode.desc}</p>
+              <div className="flex items-center gap-2">
+                <h3 className="text-base sm:text-lg font-black text-white">{mode.title}</h3>
+                {"badge" in mode && mode.badge && (
+                  <span className="bg-amber-300 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full">
+                    {mode.badge}
+                  </span>
+                )}
+              </div>
+              <p className="text-white/85 text-xs sm:text-sm font-semibold">{mode.desc}</p>
             </div>
-            <ChevronRight className="w-5 h-5 text-white/50" />
+            <ChevronRight className="w-5 h-5 text-white/60" />
           </button>
         ))}
       </div>
@@ -450,17 +670,23 @@ function WorldMenuScreen({
 }
 
 // ────────────────────────────────────────────────────────────
-// MODE 1: LYT OG LÆR (no auto-play — user taps to hear)
+// MODE 1: LYT OG LÆR (Orthographic Mapping + Stavelses-briller)
 // ────────────────────────────────────────────────────────────
 function ListenScreen({
   world,
+  progress,
   onBack,
 }: {
   world: World;
+  progress: ReturnType<typeof useProgress>["progress"];
   onBack: () => void;
 }) {
   const [index, setIndex] = useState(0);
-  const word = world.words[index];
+  const [showSyllables, setShowSyllables] = useState(true);
+  const word = world.words[index] ?? world.words[0]!;
+  const phonicsTip = getPhonicsTip(word.text);
+  const masteryBox = progress.wordMastery[word.text.toLowerCase()]?.box ?? 0;
+  const boxInfo = BOX_LABELS[masteryBox] ?? BOX_LABELS[0]!;
 
   useEffect(() => {
     preloadWords(world.words.map((w) => w.text));
@@ -468,7 +694,9 @@ function ListenScreen({
 
   // NO auto-play — user must tap
   useEffect(() => {
-    return () => { stopAudio(); };
+    return () => {
+      stopAudio();
+    };
   }, [word.text]);
 
   const handleSpeak = useCallback(() => {
@@ -476,22 +704,32 @@ function ListenScreen({
   }, [word.text]);
 
   const prev = () => setIndex((i) => Math.max(0, i - 1));
-  const next = () =>
-    setIndex((i) => Math.min(world.words.length - 1, i + 1));
+  const next = () => setIndex((i) => Math.min(world.words.length - 1, i + 1));
 
   return (
     <div className="min-h-full px-4 py-6 flex flex-col">
       {/* Header */}
       <div className="flex items-center justify-between mb-4 animate-slide-up">
         <BackButton onClick={onBack} />
-        <span className="text-white/50 font-bold text-sm">
+        <span className="text-white/70 font-bold text-sm">
           {index + 1} / {world.words.length}
         </span>
-        <div className="w-12" />
+        <button
+          onClick={() => setShowSyllables((s) => !s)}
+          className={`btn-touch px-3 py-1.5 rounded-full text-xs font-extrabold flex items-center gap-1.5 border ${
+            showSyllables
+              ? "bg-sky-400/25 border-sky-300 text-sky-100"
+              : "glass border-white/15 text-white/75"
+          }`}
+          aria-pressed={showSyllables}
+        >
+          <Eye className="w-3.5 h-3.5" />
+          Stavelser
+        </button>
       </div>
 
       {/* Progress bar */}
-      <div className="w-full h-2 rounded-full bg-white/10 mb-8 overflow-hidden">
+      <div className="w-full h-2.5 rounded-full bg-white/10 mb-6 overflow-hidden">
         <div
           className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-blue-500 transition-all duration-500"
           style={{
@@ -501,23 +739,37 @@ function ListenScreen({
       </div>
 
       {/* Word display — tap to hear */}
-      <div className="flex-1 flex flex-col items-center justify-center">
+      <div className="flex-1 flex flex-col items-center justify-center gap-5">
+        <span className={`text-xs font-black px-3 py-1 rounded-full glass border border-white/15 ${boxInfo.color}`}>
+          Niveau: {boxInfo.label}
+        </span>
+
         <button
           onClick={handleSpeak}
-          className="animate-pop-in mb-6"
-          style={{ opacity: 0 }}
+          className="animate-pop-in"
           aria-label={`Læs ordet ${word.text} højt`}
         >
-          <div className="glass-strong rounded-3xl px-12 py-10 flex flex-col items-center gap-4 hover:bg-white/15 active:scale-95 transition-all animate-float">
-            <span className="text-7xl sm:text-8xl font-black tracking-wide text-white animate-electric-glow">
-              {word.text}
+          <div className="glass-strong rounded-3xl px-10 py-10 flex flex-col items-center gap-4 hover:bg-white/15 active:scale-95 transition-all animate-float border border-white/20">
+            <span className="text-6xl sm:text-7xl font-black tracking-wide text-white animate-electric-glow">
+              <SyllableWord word={word.text} showSyllables={showSyllables} surface="dark" />
             </span>
-            <div className="flex items-center gap-2 text-yellow-400">
+            <div className="flex items-center gap-2 text-amber-300">
               <Volume2 className="w-6 h-6" />
-              <span className="text-sm font-bold">Tryk for at lytte</span>
+              <span className="text-sm font-extrabold">Tryk for at lytte</span>
             </div>
           </div>
         </button>
+
+        {/* Phonics & Orthographic Tip */}
+        {phonicsTip && (
+          <div className="glass rounded-2xl px-4 py-3 max-w-sm text-center border border-sky-300/25 animate-pop-in">
+            <p className="text-xs font-black text-sky-200 flex items-center justify-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+              Lyd-trick: {phonicsTip.label}
+            </p>
+            <p className="text-xs text-white/80 font-semibold mt-1">{phonicsTip.explanation}</p>
+          </div>
+        )}
       </div>
 
       {/* Navigation */}
@@ -542,21 +794,21 @@ function ListenScreen({
 }
 
 // ────────────────────────────────────────────────────────────
-// MODE 2: FANG ORDET (Touch quiz)
+// MODE 2: FANG ORDET (Adaptive Distractors + Mastery Logging)
 // ────────────────────────────────────────────────────────────
 function FindScreen({
   world,
   onBack,
   progress,
   addStars,
-  addHardWord,
+  recordWordAttempt,
   completeWorld,
 }: {
   world: World;
   onBack: () => void;
   progress: ReturnType<typeof useProgress>["progress"];
   addStars: (n: number) => void;
-  addHardWord: (w: string) => void;
+  recordWordAttempt: (w: string, isCorrect: boolean) => void;
   completeWorld: (id: number) => void;
 }) {
   const [index, setIndex] = useState(0);
@@ -564,19 +816,20 @@ function FindScreen({
   const [shakeId, setShakeId] = useState<string | null>(null);
   const [correct, setCorrect] = useState<string | null>(null);
   const [mistakes, setMistakes] = useState(0);
+  const [combo, setCombo] = useState(0);
   const [finished, setFinished] = useState(false);
 
-  const word = world.words[index];
+  const word = world.words[index] ?? world.words[0]!;
 
   const generateOptions = useCallback(
     (currentWord: string) => {
       const allWords = worlds.flatMap((w) => w.words.map((wo) => wo.text));
-      const others = allWords.filter((w) => w !== currentWord);
-      const shuffled = others.sort(() => Math.random() - 0.5).slice(0, 2);
-      const opts = [currentWord, ...shuffled].sort(() => Math.random() - 0.5);
-      setOptions(opts);
+      // Smarter orthographic distractors on higher worlds for escalating challenge!
+      const mode = world.id >= 7 ? "challenge" : "gentle";
+      const smartOthers = selectSmartDistractors(currentWord, allWords, 2, mode);
+      setOptions(shuffle([currentWord, ...smartOthers]));
     },
-    []
+    [world.id]
   );
 
   useEffect(() => {
@@ -601,13 +854,16 @@ function FindScreen({
 
     if (picked === word.text) {
       setCorrect(picked);
+      setCombo((c) => c + 1);
       addStars(1);
+      recordWordAttempt(word.text, true);
+      playCorrectSound();
 
       confetti({
         particleCount: 30,
         spread: 50,
         origin: { y: 0.7 },
-        colors: ["#FACC15", "#E3350D", "#2563EB", "#34d399"],
+        colors: ["#FACC15", "#EF4444", "#38BDF8", "#34d399"],
       });
 
       setTimeout(() => {
@@ -616,14 +872,14 @@ function FindScreen({
         } else {
           if (mistakes === 0) {
             completeWorld(world.id);
-            const duration = 3000;
+            const duration = 2200;
             const end = Date.now() + duration;
             const fire = () => {
               confetti({
-                particleCount: 80,
+                particleCount: 70,
                 spread: 100,
                 origin: { x: Math.random(), y: Math.random() * 0.5 },
-                colors: ["#FACC15", "#E3350D", "#2563EB", "#7AC74C", "#F95587"],
+                colors: ["#FACC15", "#EF4444", "#38BDF8", "#34D399", "#F472B6"],
               });
               if (Date.now() < end) requestAnimationFrame(fire);
             };
@@ -634,7 +890,10 @@ function FindScreen({
       }, 800);
     } else {
       setShakeId(picked);
+      setCombo(0);
       setMistakes((m) => m + 1);
+      recordWordAttempt(word.text, false);
+      playWrongSound();
       setTimeout(() => setShakeId(null), 500);
     }
   };
@@ -645,26 +904,26 @@ function FindScreen({
     const perfect = mistakes === 0;
     return (
       <div className="min-h-full px-4 py-6 flex flex-col items-center justify-center">
-        <div className="glass-strong rounded-3xl p-8 text-center max-w-sm animate-pop-in" style={{ opacity: 0 }}>
+        <div className="glass-strong rounded-3xl p-8 text-center max-w-sm animate-pop-in border border-white/20">
           {perfect ? (
             <div className="animate-catch-bounce inline-block mb-4">
               <Pokeball size={64} />
             </div>
           ) : (
-            <span className="text-6xl block mb-4">👏</span>
+            <span className="text-6xl block mb-4">🧠</span>
           )}
           <h2 className="text-3xl font-black mb-2">
             {perfect ? "Gotcha!" : "Godt klaret!"}
           </h2>
-          <p className="text-white/60 mb-6">
+          <p className="text-white/75 mb-6 text-sm font-semibold">
             {perfect
               ? `Alle ${world.words.length} ord fanget! Du fik en ny badge! ⚡`
-              : `Du havde ${mistakes} fejl. Træn videre og prøv igen!`}
+              : `Du havde ${mistakes} fejl — de er gemt i din Ord-Klinik, så vi kan gøre dem stærke!`}
           </p>
           <div className="flex gap-3 justify-center">
             <button
               onClick={onBack}
-              className="btn-touch bg-gradient-to-r from-green-500 to-emerald-400 text-white rounded-2xl px-6 py-3 font-bold flex items-center gap-2 shadow-lg hover:brightness-110 active:scale-95 transition-all"
+              className="btn-touch bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-2xl px-6 py-3 font-black flex items-center gap-2 shadow-lg hover:brightness-110 active:scale-95 transition-all"
             >
               <Check className="w-5 h-5" /> Fortsæt
             </button>
@@ -673,9 +932,10 @@ function FindScreen({
                 onClick={() => {
                   setIndex(0);
                   setMistakes(0);
+                  setCombo(0);
                   setFinished(false);
                 }}
-                className="btn-touch bg-gradient-to-r from-red-600 to-orange-500 rounded-2xl px-5 py-3 font-bold flex items-center gap-2"
+                className="btn-touch bg-gradient-to-r from-rose-600 to-orange-500 rounded-2xl px-5 py-3 font-black flex items-center gap-2"
               >
                 <RotateCcw className="w-4 h-4" />
                 Prøv igen
@@ -692,16 +952,23 @@ function FindScreen({
       {/* Header */}
       <div className="flex items-center justify-between mb-4 animate-slide-up">
         <BackButton onClick={onBack} />
-        <span className="text-white/50 font-bold text-sm">
-          {index + 1} / {world.words.length}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-white/70 font-bold text-sm">
+            {index + 1} / {world.words.length}
+          </span>
+          {combo >= 2 && (
+            <span className="bg-amber-400 text-slate-950 px-2.5 py-0.5 rounded-full text-xs font-black flex items-center gap-1">
+              <Flame className="w-3.5 h-3.5 fill-current" /> x{combo}
+            </span>
+          )}
+        </div>
         <BadgeCounter count={progress.stars} />
       </div>
 
       {/* Progress bar */}
-      <div className="w-full h-2 rounded-full bg-white/10 mb-8 overflow-hidden">
+      <div className="w-full h-2.5 rounded-full bg-white/10 mb-8 overflow-hidden">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-red-500 to-yellow-400 transition-all duration-500"
+          className="h-full rounded-full bg-gradient-to-r from-rose-500 via-orange-400 to-amber-300 transition-all duration-500"
           style={{
             width: `${((index + 1) / world.words.length) * 100}%`,
           }}
@@ -713,13 +980,12 @@ function FindScreen({
         <button
           onClick={handleReplay}
           className="mb-10 animate-pop-in"
-          style={{ opacity: 0 }}
           aria-label="Hør ordet igen"
         >
-          <div className="glass-strong rounded-full p-8 animate-pulse-glow hover:bg-white/15 transition-colors">
-            <Volume2 className="w-14 h-14 text-yellow-400" />
+          <div className="glass-strong rounded-full p-8 animate-pulse-glow hover:bg-white/15 transition-colors border border-amber-300/35">
+            <Volume2 className="w-14 h-14 text-amber-300" />
           </div>
-          <p className="text-center text-white/40 text-sm mt-3">
+          <p className="text-center text-white/60 text-sm font-bold mt-3">
             Tryk for at høre ordet
           </p>
         </button>
@@ -735,17 +1001,16 @@ function FindScreen({
                 onClick={() => handlePick(opt)}
                 className={`
                   btn-touch w-full rounded-2xl py-5 text-3xl font-black
-                  transition-all duration-200
+                  transition-all duration-200 border-b-4
                   ${
                     isCorrectPick
-                      ? "bg-gradient-to-r from-green-500 to-emerald-400 scale-105 shadow-xl"
+                      ? "bg-gradient-to-r from-emerald-500 to-green-500 border-emerald-700 scale-105 shadow-xl"
                       : isShaking
-                      ? "bg-red-500/50 animate-shake"
-                      : "glass-strong hover:bg-white/15"
+                      ? "bg-rose-500/80 border-rose-700 animate-shake"
+                      : "glass-strong border-white/20 hover:bg-white/15"
                   }
                   animate-pop-in stagger-${i + 1}
                 `}
-                style={{ opacity: 0 }}
                 disabled={!!correct}
               >
                 {opt}
@@ -759,14 +1024,19 @@ function FindScreen({
 }
 
 // ────────────────────────────────────────────────────────────
-// MODE 3: SIG ORDET (Microphone)
-// ────────────────────────────────────────────────────────────
-// ────────────────────────────────────────────────────────────
 // APP (Root)
 // ────────────────────────────────────────────────────────────
 export default function App() {
   const [screen, setScreen] = useState<Screen>({ type: "home" });
-  const { progress, addStars, addHardWord, completeWorld, completeStory,
+  const {
+    progress,
+    addStars,
+    recordWordAttempt,
+    setCompanion,
+    completeDailyMission,
+    defeatBoss,
+    completeWorld,
+    completeStory,
     completeMathQuiz,
     completeTimesTable,
     completeTimesTableCount,
@@ -782,25 +1052,29 @@ export default function App() {
   const goStories = useCallback(() => setScreen({ type: "story-shelf" }), []);
   const goMath = useCallback(() => setScreen({ type: "math-shelf" }), []);
   const goTimesTables = useCallback(() => setScreen({ type: "times-table-shelf" }), []);
-  const getWorld = (id: number) => worlds.find((w) => w.id === id)!;
+  const goDailyMission = useCallback(
+    () => setScreen({ type: "daily-mission", mode: "daily" }),
+    []
+  );
+  const goClinic = useCallback(
+    () => setScreen({ type: "daily-mission", mode: "clinic" }),
+    []
+  );
+  const getWorld = (id: number) => worlds.find((w) => w.id === id) ?? worlds[0]!;
 
-  // iOS audio context init
+  // Scroll to top when switching screens
+  useEffect(() => {
+    const rootEl = document.getElementById("root");
+    if (rootEl) rootEl.scrollTop = 0;
+  }, [screen]);
+
+  // iOS audio context unlock
   const initialized = useRef(false);
   useEffect(() => {
     const handler = () => {
       if (!initialized.current) {
         initialized.current = true;
-        try {
-          const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-          const buf = ctx.createBuffer(1, 1, 22050);
-          const src = ctx.createBufferSource();
-          src.buffer = buf;
-          src.connect(ctx.destination);
-          src.start(0);
-        } catch {}
-        if ("speechSynthesis" in window) {
-          window.speechSynthesis.getVoices();
-        }
+        unlockAudio();
       }
     };
     document.addEventListener("touchstart", handler, { once: true });
@@ -810,31 +1084,57 @@ export default function App() {
       document.removeEventListener("click", handler);
     };
   }, []);
+
   return (
-    <div className="min-h-screen bg-gray-900 text-white font-sans overflow-hidden">
-      {/* Background container */}
-      <div 
-        className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat"
+    <div className="min-h-screen aurora-canvas text-white font-sans overflow-hidden relative">
+      {/* Subtle layered artwork + cosmic aurora veil */}
+      <div
+        className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat opacity-20 pointer-events-none"
         style={{ backgroundImage: "url('/bg.png')" }}
-      >
-        <div className="absolute inset-0 bg-gray-900/40 backdrop-blur-sm"></div>
-        <div className="absolute inset-0 bg-gradient-to-t from-gray-900 via-gray-900/80 to-transparent"></div>
-      </div>
+      />
+      <FloatingParticles />
 
       <div className="relative z-10 max-w-lg mx-auto min-h-screen flex flex-col">
         {screen.type === "home" && (
-          <HomeScreen 
-            onSelectWorld={goWorldMenu} 
+          <HomeScreen
+            onSelectWorld={goWorldMenu}
             onOpenTrophies={goTrophies}
             onOpenStories={goStories}
             onOpenMath={goMath}
             onOpenTimesTables={goTimesTables}
-            progress={progress} 
+            onOpenDailyMission={goDailyMission}
+            onOpenClinic={goClinic}
+            progress={progress}
           />
         )}
+
         {screen.type === "trophy-cabinet" && (
-          <TrophyCabinet progress={progress} onBack={goHome} onResetProgress={resetProgress} />
+          <TrophyCabinet
+            progress={progress}
+            onBack={goHome}
+            onSelectCompanion={setCompanion}
+            onOpenClinic={goClinic}
+            onResetProgress={resetProgress}
+          />
         )}
+
+        {screen.type === "daily-mission" && (
+          <DailyMissionGame
+            mode={screen.mode}
+            progress={progress}
+            onBack={goHome}
+            onWordAttempt={recordWordAttempt}
+            onComplete={() => {
+              if (screen.mode === "daily") {
+                completeDailyMission();
+              } else {
+                addStars(5);
+              }
+              goHome();
+            }}
+          />
+        )}
+
         {screen.type === "story-shelf" && (
           <StoryShelf
             progress={progress}
@@ -842,6 +1142,7 @@ export default function App() {
             onBack={goHome}
           />
         )}
+
         {screen.type === "story-reader" && (
           <StoryReader
             storyId={screen.storyId}
@@ -853,37 +1154,68 @@ export default function App() {
             isCompletedBefore={progress.completedStories?.includes(screen.storyId) ?? false}
           />
         )}
+
         {screen.type === "world-menu" && (
           <WorldMenuScreen
             world={getWorld(screen.worldId)}
+            progress={progress}
             onBack={goHome}
             onSelectMode={(mode) =>
               setScreen({ type: mode, worldId: screen.worldId })
             }
           />
         )}
+
         {screen.type === "listen" && (
           <ListenScreen
             world={getWorld(screen.worldId)}
+            progress={progress}
             onBack={() => goWorldMenu(screen.worldId)}
           />
         )}
+
         {screen.type === "find" && (
           <FindScreen
             world={getWorld(screen.worldId)}
             onBack={() => goWorldMenu(screen.worldId)}
             progress={progress}
             addStars={addStars}
-            addHardWord={addHardWord}
+            recordWordAttempt={recordWordAttempt}
             completeWorld={completeWorld}
           />
         )}
+
+        {screen.type === "boss" && (
+          <BossBattleGame
+            world={getWorld(screen.worldId)}
+            companionId={progress.companionId}
+            stars={progress.stars}
+            onBack={() => goWorldMenu(screen.worldId)}
+            onWordAttempt={recordWordAttempt}
+            onBossDefeated={defeatBoss}
+          />
+        )}
+
+        {screen.type === "sentence" && (
+          <SentenceDetectiveGame
+            world={getWorld(screen.worldId)}
+            onBack={() => goWorldMenu(screen.worldId)}
+            onWordAttempt={recordWordAttempt}
+            onComplete={(starsEarned) => {
+              addStars(starsEarned);
+              completeWorld(screen.worldId);
+              goWorldMenu(screen.worldId);
+            }}
+          />
+        )}
+
         {screen.type === "memory" && (
           <MemoryGame
             world={getWorld(screen.worldId)}
             onBack={() => goWorldMenu(screen.worldId)}
             addStars={addStars}
             completeWorld={completeWorld}
+            onWordAttempt={recordWordAttempt}
           />
         )}
 
@@ -891,8 +1223,9 @@ export default function App() {
           <SpellWordGame
             world={getWorld(screen.worldId)}
             onBack={() => goWorldMenu(screen.worldId)}
-            onComplete={(stars) => {
-              addStars(stars);
+            onWordAttempt={recordWordAttempt}
+            onComplete={(starsEarned) => {
+              addStars(starsEarned);
               completeWorld(screen.worldId);
               goWorldMenu(screen.worldId);
             }}
@@ -903,14 +1236,15 @@ export default function App() {
           <TrainGame
             world={getWorld(screen.worldId)}
             onBack={() => goWorldMenu(screen.worldId)}
-            onComplete={(stars) => {
-              addStars(stars);
+            onWordAttempt={recordWordAttempt}
+            onComplete={(starsEarned) => {
+              addStars(starsEarned);
               completeWorld(screen.worldId);
               goWorldMenu(screen.worldId);
             }}
           />
         )}
-        
+
         {screen.type === "math-shelf" && (
           <MathShelf
             progress={progress}
@@ -918,7 +1252,7 @@ export default function App() {
             onBack={goHome}
           />
         )}
-        
+
         {screen.type === "math-quiz" && (
           <MathQuiz
             quizId={screen.quizId}
@@ -929,15 +1263,17 @@ export default function App() {
             }}
           />
         )}
-        
+
         {screen.type === "times-table-shelf" && (
           <TimesTableShelf
             progress={progress}
-            onSelectTable={(tableId, mode) => setScreen({ type: "times-table-game", tableId, mode })}
+            onSelectTable={(tableId, mode) =>
+              setScreen({ type: "times-table-game", tableId, mode })
+            }
             onBack={goHome}
           />
         )}
-        
+
         {screen.type === "times-table-game" && (
           <TimesTableGame
             tableId={screen.tableId}
@@ -946,8 +1282,10 @@ export default function App() {
             onComplete={() => {
               if (screen.mode === "mult") {
                 completeTimesTable(screen.tableId);
-              } else {
+              } else if (screen.mode === "count") {
                 completeTimesTableCount(screen.tableId);
+              } else {
+                addStars(10);
               }
               setScreen({ type: "times-table-shelf" });
             }}

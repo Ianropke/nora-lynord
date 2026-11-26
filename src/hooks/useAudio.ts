@@ -1,6 +1,7 @@
 /**
- * Maps each Danish word to its audio filename.
- * Special characters are transliterated: ø→oe, å→aa, æ→ae
+ * Centralized Audio Service for Noras Lynord.
+ * Provides safe Danish character transliteration, race-condition generation tokens,
+ * audio preloading, Web Speech API fallback, and clean unmount cancellation.
  */
 
 const charMap: Record<string, string> = {
@@ -9,41 +10,125 @@ const charMap: Record<string, string> = {
   æ: "ae",
 };
 
-function toFilename(word: string): string {
+/**
+ * Converts a Danish word into a safe audio filename.
+ * - Transliterates æ->ae, ø->oe, å->aa
+ * - Converts to lowercase
+ * - Replaces spaces and special characters with hyphens
+ */
+export function toAudioFilename(word: string): string {
+  if (!word) return "";
   return word
+    .toLowerCase()
+    .trim()
     .split("")
     .map((c) => charMap[c] ?? c)
-    .join("");
+    .join("")
+    .replace(/[^a-z0-9]/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-+|-+$/g, "");
 }
 
-// Audio cache to avoid re-creating Audio objects
+// Global state for generation tokens and audio element cache
+let currentPlaybackId = 0;
 const audioCache = new Map<string, HTMLAudioElement>();
-
 let audioContextInitialized = false;
 
-function initAudioContext() {
+export function unlockAudio(): void {
   if (audioContextInitialized) return;
   try {
-    const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-    const buffer = ctx.createBuffer(1, 1, 22050);
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    source.connect(ctx.destination);
-    source.start(0);
-    audioContextInitialized = true;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (AudioCtx) {
+      const ctx = new AudioCtx();
+      const buffer = ctx.createBuffer(1, 1, 22050);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.start(0);
+      audioContextInitialized = true;
+    }
   } catch {
-    // Silently fail
+    // Silently continue if Web Audio API is unavailable
+  }
+  if ("speechSynthesis" in window) {
+    try {
+      window.speechSynthesis.getVoices();
+    } catch {}
   }
 }
 
 /**
- * Play a pre-generated audio file for a Danish word.
- * Falls back to Web Speech API if the file fails to load.
+ * Stop any active audio playback (both HTMLAudioElement and SpeechSynthesis)
+ * and invalidate all pending completion callbacks.
+ */
+export function stopAudio(): void {
+  currentPlaybackId++; // Invalidate active generation token
+  audioCache.forEach((audio) => {
+    try {
+      audio.pause();
+      audio.currentTime = 0;
+    } catch {
+      // Ignore audio element errors during pause
+    }
+  });
+  if ("speechSynthesis" in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // Ignore TTS errors during cancel
+    }
+  }
+}
+
+/**
+ * Fallback: Use browser SpeechSynthesis API with Danish voice
+ */
+function speakFallback(text: string, playbackId: number, onEnd?: () => void): void {
+  if (!("speechSynthesis" in window)) {
+    if (playbackId === currentPlaybackId) onEnd?.();
+    return;
+  }
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "da-DK";
+    utterance.rate = 0.85;
+    utterance.pitch = 1.1;
+
+    const voices = window.speechSynthesis.getVoices();
+    const danishVoice = voices.find((v) => v.lang.startsWith("da"));
+    if (danishVoice) utterance.voice = danishVoice;
+
+    utterance.onend = () => {
+      if (playbackId === currentPlaybackId) onEnd?.();
+    };
+    utterance.onerror = () => {
+      if (playbackId === currentPlaybackId) onEnd?.();
+    };
+
+    window.speechSynthesis.speak(utterance);
+  } catch {
+    if (playbackId === currentPlaybackId) onEnd?.();
+  }
+}
+
+/**
+ * Play a pre-generated audio file for a word.
+ * Automatically handles transliteration, fallback to TTS, and generation-token cancellation.
  */
 export function playWord(word: string, onEnd?: () => void): void {
-  initAudioContext();
+  if (!word) {
+    onEnd?.();
+    return;
+  }
 
-  const filename = toFilename(word);
+  // Stop current audio and issue new generation token
+  stopAudio();
+  const playbackId = ++currentPlaybackId;
+
+  unlockAudio();
+
+  const filename = toAudioFilename(word);
   const url = `/audio/${filename}.mp3`;
 
   let audio = audioCache.get(word);
@@ -53,52 +138,71 @@ export function playWord(word: string, onEnd?: () => void): void {
     audioCache.set(word, audio);
   }
 
-  // Reset if previously played
-  audio.currentTime = 0;
+  try {
+    audio.currentTime = 0;
+  } catch {
+    // Ignore time reset error
+  }
+
+  const cleanupListeners = () => {
+    audio?.removeEventListener("ended", handleEnd);
+    audio?.removeEventListener("error", handleError);
+  };
 
   const handleEnd = () => {
-    onEnd?.();
-    audio!.removeEventListener("ended", handleEnd);
-    audio!.removeEventListener("error", handleError);
+    cleanupListeners();
+    if (playbackId === currentPlaybackId) {
+      onEnd?.();
+    }
   };
 
   const handleError = () => {
-    // Fallback to browser TTS
-    console.warn(`Audio file not found for "${word}", falling back to TTS`);
-    speakFallback(word, onEnd);
-    audio!.removeEventListener("ended", handleEnd);
-    audio!.removeEventListener("error", handleError);
+    cleanupListeners();
+    if (playbackId === currentPlaybackId) {
+      speakFallback(word, playbackId, onEnd);
+    }
   };
 
   audio.addEventListener("ended", handleEnd);
   audio.addEventListener("error", handleError);
 
   audio.play().catch(() => {
-    // Play failed (e.g. user hasn't interacted yet), fallback
-    speakFallback(word, onEnd);
+    cleanupListeners();
+    if (playbackId === currentPlaybackId) {
+      speakFallback(word, playbackId, onEnd);
+    }
   });
 }
 
 /**
- * Stop any currently playing audio.
+ * Sound effect helpers routed through central audio service.
  */
-export function stopAudio(): void {
-  audioCache.forEach((audio) => {
-    audio.pause();
-    audio.currentTime = 0;
-  });
-  if ("speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
+export function playCorrectSound(): void {
+  try {
+    const audio = new Audio("/audio/correct.mp3");
+    audio.play().catch(() => {});
+  } catch {
+    // Ignore audio playback error
+  }
+}
+
+export function playWrongSound(): void {
+  try {
+    const audio = new Audio("/audio/wrong.mp3");
+    audio.play().catch(() => {});
+  } catch {
+    // Ignore audio playback error
   }
 }
 
 /**
- * Preload audio files for a list of words.
+ * Preload audio files for a list of words safely.
  */
 export function preloadWords(words: string[]): void {
+  if (!Array.isArray(words)) return;
   words.forEach((word) => {
-    if (!audioCache.has(word)) {
-      const filename = toFilename(word);
+    if (word && !audioCache.has(word)) {
+      const filename = toAudioFilename(word);
       const audio = new Audio(`/audio/${filename}.mp3`);
       audio.preload = "auto";
       audioCache.set(word, audio);
@@ -107,26 +211,15 @@ export function preloadWords(words: string[]): void {
 }
 
 /**
- * Fallback: use browser's SpeechSynthesis API
+ * React hook exposing audio utility functions.
  */
-function speakFallback(text: string, onEnd?: () => void): void {
-  if (!("speechSynthesis" in window)) {
-    onEnd?.();
-    return;
-  }
-  window.speechSynthesis.cancel();
-
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "da-DK";
-  utterance.rate = 0.85;
-  utterance.pitch = 1.1;
-
-  const voices = window.speechSynthesis.getVoices();
-  const danishVoice = voices.find((v) => v.lang.startsWith("da"));
-  if (danishVoice) utterance.voice = danishVoice;
-
-  utterance.onend = () => onEnd?.();
-  utterance.onerror = () => onEnd?.();
-
-  window.speechSynthesis.speak(utterance);
+export function useAudio() {
+  return {
+    playWord,
+    stopAudio,
+    preloadWords,
+    toAudioFilename,
+    playCorrectSound,
+    playWrongSound,
+  };
 }

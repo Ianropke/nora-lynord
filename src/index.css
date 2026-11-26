@@ -1,16 +1,18 @@
 @import "tailwindcss";
 
-/* ── Pokémon Design Tokens ── */
+/* ── Cosmic Pokédex Aurora Design Tokens ── */
 :root {
-  --poke-red: #E3350D;
-  --poke-red-dark: #B91C1C;
-  --poke-blue: #2563EB;
-  --poke-blue-dark: #1E3A5F;
-  --poke-yellow: #FACC15;
-  --poke-yellow-glow: #FDE68A;
-  --poke-white: #F8F8F8;
-  --poke-dark: #1a1a2e;
-  --poke-darker: #0f0f1e;
+  --poke-red: #ef4444;
+  --poke-red-dark: #b91c1c;
+  --poke-blue: #3b82f6;
+  --poke-blue-dark: #1d4ed8;
+  --poke-yellow: #facc15;
+  --poke-yellow-glow: #fef08a;
+  --poke-cyan: #38bdf8;
+  --poke-violet: #8b5cf6;
+  --poke-white: #f8fafc;
+  --poke-dark: #0f172a;
+  --poke-darker: #060919;
 }
 
 /* ── Global Styles ── */
@@ -25,11 +27,11 @@ html, body, #root {
   padding: 0;
   height: 100%;
   overflow: hidden;
-  font-family: 'Nunito', sans-serif;
+  font-family: 'Nunito', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 body {
-  background: linear-gradient(170deg, var(--poke-darker) 0%, var(--poke-dark) 40%, #16213e 100%);
+  background: radial-gradient(circle at 15% 15%, #1e1b4b 0%, #0b1120 48%, #050816 100%);
   color: #fff;
 }
 
@@ -42,17 +44,34 @@ body {
 /* ── Scrollbar ── */
 #root::-webkit-scrollbar { width: 6px; }
 #root::-webkit-scrollbar-track { background: transparent; }
-#root::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 3px; }
+#root::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 999px; }
+
+.scrollbar-hide::-webkit-scrollbar { display: none; }
+.scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* ── Cosmic Aurora Backdrop Orbs ── */
+.aurora-canvas {
+  background:
+    radial-gradient(ellipse 65% 45% at 15% 8%, rgba(99, 102, 241, 0.34), transparent 65%),
+    radial-gradient(ellipse 55% 40% at 88% 18%, rgba(236, 72, 153, 0.22), transparent 65%),
+    radial-gradient(ellipse 60% 45% at 50% 92%, rgba(14, 165, 233, 0.22), transparent 65%),
+    linear-gradient(175deg, #070b1e 0%, #0f172a 48%, #111833 100%);
+}
 
 /* ── Animations ── */
 @keyframes float {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
+  50% { transform: translateY(-7px); }
 }
 
 @keyframes pulse-glow {
-  0%, 100% { box-shadow: 0 0 20px rgba(250, 204, 21, 0.3); }
-  50% { box-shadow: 0 0 40px rgba(250, 204, 21, 0.7); }
+  0%, 100% { box-shadow: 0 0 22px rgba(250, 204, 21, 0.32); }
+  50% { box-shadow: 0 0 42px rgba(250, 204, 21, 0.72), 0 0 80px rgba(250, 204, 21, 0.18); }
+}
+
+@keyframes pulse-slow {
+  0%, 100% { opacity: 0.75; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.04); }
 }
 
 @keyframes shake {
@@ -64,13 +83,13 @@ body {
 }
 
 @keyframes pop-in {
-  0% { transform: scale(0.5); opacity: 0; }
-  70% { transform: scale(1.1); }
-  100% { transform: scale(1); opacity: 1; }
+  0% { transform: scale(0.88) translateY(8px); opacity: 0; }
+  70% { transform: scale(1.02) translateY(0); opacity: 1; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
 }
 
 @keyframes slide-up {
-  0% { transform: translateY(40px); opacity: 0; }
+  0% { transform: translateY(24px); opacity: 0; }
   100% { transform: translateY(0); opacity: 1; }
 }
 
@@ -92,58 +111,66 @@ body {
 
 @keyframes catch-bounce {
   0% { transform: scale(1) rotate(0deg); }
-  25% { transform: scale(0.9) rotate(-15deg); }
+  25% { transform: scale(0.92) rotate(-14deg); }
   50% { transform: scale(1.1) rotate(10deg); }
-  75% { transform: scale(0.95) rotate(-5deg); }
+  75% { transform: scale(0.96) rotate(-5deg); }
   100% { transform: scale(1) rotate(0deg); }
 }
 
 @keyframes electric-glow {
-  0%, 100% { text-shadow: 0 0 10px rgba(250,204,21,0.5); }
-  50% { text-shadow: 0 0 30px rgba(250,204,21,0.9), 0 0 60px rgba(250,204,21,0.3); }
+  0%, 100% { text-shadow: 0 0 12px rgba(250,204,21,0.42); }
+  50% { text-shadow: 0 0 28px rgba(250,204,21,0.85), 0 0 55px rgba(56,189,248,0.28); }
 }
 
-.animate-float { animation: float 3s ease-in-out infinite; }
-.animate-pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
-.animate-shake { animation: shake 0.5s ease-in-out; }
-.animate-pop-in { animation: pop-in 0.4s ease-out forwards; }
-.animate-slide-up { animation: slide-up 0.5s ease-out forwards; }
+@keyframes shimmer-sweep {
+  0% { transform: translateX(-120%) skewX(-18deg); }
+  100% { transform: translateX(220%) skewX(-18deg); }
+}
+
+.animate-float { animation: float 3.4s ease-in-out infinite; }
+.animate-pulse-glow { animation: pulse-glow 2.2s ease-in-out infinite; }
+.animate-pulse-slow { animation: pulse-slow 3s ease-in-out infinite; }
+.animate-shake { animation: shake 0.45s ease-in-out; }
+.animate-pop-in { animation: pop-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.animate-slide-up { animation: slide-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 .animate-bounce-star { animation: bounce-star 0.6s ease-in-out; }
 .animate-mic-pulse { animation: mic-pulse 1.5s ease-out infinite; }
 .animate-pokeball-spin { animation: pokeball-spin 1s ease-in-out; }
 .animate-catch-bounce { animation: catch-bounce 0.6s ease-in-out; }
-.animate-electric-glow { animation: electric-glow 2s ease-in-out infinite; }
+.animate-electric-glow { animation: electric-glow 2.4s ease-in-out infinite; }
 
-/* ── Glassmorphism with Pokémon tint ── */
+/* ── Luminous Glassmorphism Surfaces ── */
 .glass {
-  background: rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.04) 100%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 28px rgba(2, 6, 23, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .glass-strong {
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.06) 100%);
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 16px 40px rgba(2, 6, 23, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
-/* ── Pokémon Type Colors for World Cards ── */
-.world-1  { background: linear-gradient(135deg, #A8A77A, #8D8D6A); } /* Normal */
-.world-2  { background: linear-gradient(135deg, #7AC74C, #5A9A32); } /* Grass */
-.world-3  { background: linear-gradient(135deg, #B6A136, #96811A); } /* Rock */
-.world-4  { background: linear-gradient(135deg, #6390F0, #4070D0); } /* Water */
-.world-5  { background: linear-gradient(135deg, #F7D02C, #D4B020); } /* Electric */
-.world-6  { background: linear-gradient(135deg, #D685AD, #C4608E); } /* Fairy */
-.world-7  { background: linear-gradient(135deg, #E2BF65, #C9A645); } /* Ground */
-.world-8  { background: linear-gradient(135deg, #F95587, #D83060); } /* Psychic */
-.world-9  { background: linear-gradient(135deg, #EE8130, #D06818); } /* Fire */
-.world-10 { background: linear-gradient(135deg, #6F35FC, #5520D0); } /* Dragon */
-.world-11 { background: linear-gradient(135deg, #C22E28, #A01E18); } /* Fighting */
-.world-12 { background: linear-gradient(135deg, #FFCB05, #E0B000); box-shadow: 0 4px 20px rgba(255,203,5,0.3); } /* Master/Champion */
+/* ── Upgraded Pokémon Type Gradients for World Cards (High Contrast WCAG) ── */
+.world-1  { background: linear-gradient(135deg, #64748b 0%, #475569 100%); } /* Normal */
+.world-2  { background: linear-gradient(135deg, #16a34a 0%, #15803d 100%); } /* Grass */
+.world-3  { background: linear-gradient(135deg, #b45309 0%, #92400e 100%); } /* Rock */
+.world-4  { background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); } /* Water */
+.world-5  { background: linear-gradient(135deg, #d97706 0%, #b45309 100%); } /* Electric */
+.world-6  { background: linear-gradient(135deg, #db2777 0%, #be185d 100%); } /* Fairy */
+.world-7  { background: linear-gradient(135deg, #ca8a04 0%, #a16207 100%); } /* Ground */
+.world-8  { background: linear-gradient(135deg, #c026d3 0%, #9333ea 100%); } /* Psychic */
+.world-9  { background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%); } /* Fire */
+.world-10 { background: linear-gradient(135deg, #6d28d9 0%, #4c1d95 100%); } /* Dragon */
+.world-11 { background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); } /* Fighting */
+.world-12 { background: linear-gradient(135deg, #eab308 0%, #b45309 100%); box-shadow: 0 8px 28px rgba(234, 179, 8, 0.35); } /* Master/Champion */
 
-/* ── Pokéball Decorative Element ── */
+/* ── Pokéball Decorative Watermark ── */
 .pokeball-bg {
   position: relative;
   overflow: hidden;
@@ -151,10 +178,10 @@ body {
 .pokeball-bg::before {
   content: '';
   position: absolute;
-  top: -30%;
-  right: -20%;
-  width: 120px;
-  height: 120px;
+  top: -32%;
+  right: -14%;
+  width: 128px;
+  height: 128px;
   border-radius: 50%;
   border: 6px solid rgba(255,255,255,0.08);
   pointer-events: none;
@@ -162,9 +189,9 @@ body {
 .pokeball-bg::after {
   content: '';
   position: absolute;
-  top: calc(-30% + 54px);
-  right: -20%;
-  width: 120px;
+  top: calc(-32% + 58px);
+  right: -14%;
+  width: 128px;
   height: 6px;
   background: rgba(255,255,255,0.08);
   pointer-events: none;
@@ -172,43 +199,44 @@ body {
 
 /* ── Badge Counter ── */
 .badge-counter {
-  background: linear-gradient(135deg, var(--poke-yellow), #F59E0B);
-  color: #1a1a2e;
+  background: linear-gradient(135deg, #fde047 0%, #f59e0b 100%);
+  color: #0f172a;
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.35), inset 0 1px 0 rgba(255,255,255,0.5);
 }
 
-/* ── Touch-friendly button base ── */
+/* ── Tactile Touch-Friendly Button Base ── */
 .btn-touch {
-  min-height: 52px;
-  min-width: 52px;
+  min-height: 48px;
+  min-width: 48px;
   touch-action: manipulation;
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, filter 0.16s ease;
 }
 .btn-touch:active {
-  transform: scale(0.95);
+  transform: scale(0.96);
 }
 
 /* ── Stagger delays for pop-in ── */
-.stagger-1 { animation-delay: 0.05s; }
-.stagger-2 { animation-delay: 0.10s; }
-.stagger-3 { animation-delay: 0.15s; }
-.stagger-4 { animation-delay: 0.20s; }
-.stagger-5 { animation-delay: 0.25s; }
-.stagger-6 { animation-delay: 0.30s; }
-.stagger-7 { animation-delay: 0.35s; }
-.stagger-8 { animation-delay: 0.40s; }
-.stagger-9 { animation-delay: 0.45s; }
-.stagger-10 { animation-delay: 0.50s; }
-.stagger-11 { animation-delay: 0.55s; }
-.stagger-12 { animation-delay: 0.60s; }
+.stagger-1 { animation-delay: 0.03s; }
+.stagger-2 { animation-delay: 0.06s; }
+.stagger-3 { animation-delay: 0.09s; }
+.stagger-4 { animation-delay: 0.12s; }
+.stagger-5 { animation-delay: 0.15s; }
+.stagger-6 { animation-delay: 0.18s; }
+.stagger-7 { animation-delay: 0.21s; }
+.stagger-8 { animation-delay: 0.24s; }
+.stagger-9 { animation-delay: 0.27s; }
+.stagger-10 { animation-delay: 0.30s; }
+.stagger-11 { animation-delay: 0.33s; }
+.stagger-12 { animation-delay: 0.36s; }
 
 /* ── Pokémon-style title gradient ── */
 .poke-title {
-  background: linear-gradient(135deg, var(--poke-yellow), #FDE68A, var(--poke-yellow));
+  background: linear-gradient(135deg, #fef08a 0%, #facc15 50%, #fb923c 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
-  filter: drop-shadow(0 2px 4px rgba(250,204,21,0.3));
+  filter: drop-shadow(0 2px 6px rgba(250,204,21,0.32));
 }
 
 /* ── Red stripe header accent ── */
@@ -228,5 +256,15 @@ body {
   }
   .backface-hidden {
     backface-visibility: hidden;
+  }
+}
+
+/* ── Accessibility: Reduced Motion ── */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

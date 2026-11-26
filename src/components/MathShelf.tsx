@@ -1,6 +1,6 @@
 import { Calculator, ArrowLeft, Lock, Star } from "lucide-react";
 import type { Progress } from "../hooks/useProgress";
-import { mathQuizzes, mathRegions } from "../data/math";
+import { mathQuizzes, mathRegions, type MathRegionId } from "../data/math";
 
 interface MathShelfProps {
   progress: Progress;
@@ -23,7 +23,7 @@ export function MathShelf({ progress, onSelectQuiz, onBack }: MathShelfProps) {
     const idx = regionOrder.indexOf(regionId);
     if (idx > 0) {
       const prevRegionId = regionOrder[idx - 1];
-      if (!isRegionUnlocked(prevRegionId)) return false;
+      if (!prevRegionId || !isRegionUnlocked(prevRegionId as MathRegionId)) return false;
       const prevQuizzes = mathQuizzes.filter(q => q.regionId === prevRegionId);
       return prevQuizzes.every(q => progress.completedMathQuizzes?.includes(q.id));
     }
