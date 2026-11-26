@@ -41,19 +41,19 @@ async function validate() {
   let warningsCount = 0;
 
   // 1. Validate Regions and World count
-  console.log(`📦 Checking Regions and Worlds (Target: 48 worlds, 4 regions)...`);
-  if (regions.length !== 4) {
-    console.error(`❌ ERROR: Expected 4 regions, found ${regions.length}`);
+  console.log(`📦 Checking Regions and Worlds (Target: 72 worlds, 6 regions)...`);
+  if (regions.length !== 6) {
+    console.error(`❌ ERROR: Expected 6 regions, found ${regions.length}`);
     errorsCount++;
   } else {
-    console.log(`  ✓ Found 4 regions (${regions.map((r: any) => r.id).join(", ")})`);
+    console.log(`  ✓ Found 6 regions (${regions.map((r: { id: string }) => r.id).join(", ")})`);
   }
 
-  if (worlds.length !== 48) {
-    console.error(`❌ ERROR: Expected 48 worlds, found ${worlds.length}`);
+  if (worlds.length !== 72) {
+    console.error(`❌ ERROR: Expected 72 worlds, found ${worlds.length}`);
     errorsCount++;
   } else {
-    console.log(`  ✓ Found 48 worlds (MAX_WORLD_ID = ${MAX_WORLD_ID})`);
+    console.log(`  ✓ Found 72 worlds (MAX_WORLD_ID = ${MAX_WORLD_ID})`);
   }
 
   // 2. Validate Word Count and Uniqueness
@@ -61,7 +61,7 @@ async function validate() {
   const wordIdsSet = new Set<number>();
   const worldIdsSet = new Set<number>();
 
-  worlds.forEach((world: any, idx: number) => {
+  worlds.forEach((world: { id: number; name: string; words?: { id: number; text: string }[] }, idx: number) => {
     if (worldIdsSet.has(world.id)) {
       console.error(`❌ ERROR: Duplicate World ID ${world.id} found at index ${idx}`);
       errorsCount++;
@@ -73,7 +73,7 @@ async function validate() {
       errorsCount++;
     }
 
-    world.words.forEach((w: any) => {
+    world.words?.forEach((w: { id: number; text: string }) => {
       if (wordIdsSet.has(w.id)) {
         console.error(`❌ ERROR: Duplicate Word ID ${w.id} (${w.text})`);
         errorsCount++;
@@ -96,7 +96,7 @@ async function validate() {
     console.error(`❌ ERROR: Found ${allWordTexts.length - uniqueWordsSet.size} duplicate words:`, duplicates);
     errorsCount++;
   } else {
-    console.log(`  ✓ All ${allWordTexts.length} words across 48 worlds are 100% unique!`);
+    console.log(`  ✓ All ${allWordTexts.length} words across ${worlds.length} worlds are 100% unique!`);
   }
 
   // 3. Validate Audio Files in public/audio/
@@ -143,7 +143,7 @@ async function validate() {
     console.error(`❌ ERROR: Expected 8 math regions, found ${mathRegions?.length}`);
     errorsCount++;
   } else {
-    console.log(`  ✓ Found 8 math regions (${mathRegions.map((r: any) => r.name).join(", ")})`);
+    console.log(`  ✓ Found 8 math regions (${mathRegions.map((r: { name: string }) => r.name).join(", ")})`);
   }
 
   if (!Array.isArray(mathQuizzes) || mathQuizzes.length !== 24) {

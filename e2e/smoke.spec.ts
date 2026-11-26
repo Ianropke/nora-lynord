@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 test.describe("Noras Lynord E2E Smoke Suite", () => {
   test("first launch & navigate through main modules", async ({ page }) => {
-    await page.goto("http://localhost:5173/");
+    await page.goto("/");
 
     // Verify Home Screen Header
     await expect(page.getByText("Noras Pokédex")).toBeVisible();

@@ -111,10 +111,25 @@ const SENTENCE_TEMPLATES: Record<string, { sentence: string; emoji: string }> = 
   sandslotte: { sentence: "Ved stranden bygger vi høje ___.", emoji: "🏰" },
   guldmedalje: { sentence: "Vinderen får en skinnende ___ om halsen!", emoji: "🥇" },
   champion: { sentence: "Du har trænet hårdt og er en ægte ___!", emoji: "🏆" },
+  // Unova
+  galakse: { sentence: "Der er milliarder af stjerner i vores ___.", emoji: "🌌" },
+  kompas: { sentence: "Vi bruger et ___ for at finde vej mod nord.", emoji: "🧭" },
+  vandfald: { sentence: "Det kolde vand bruser ned ad det høje ___.", emoji: "💧" },
+  rygsæk: { sentence: "Nora pakker madpakke og drikkedunk i sin ___.", emoji: "🎒" },
+  lejrbål: { sentence: "Om aftenen rister vi skumfiduser ved vores ___.", emoji: "🔥" },
+  fantasi: { sentence: "Når man digter historier, bruger man sin ___.", emoji: "✨" },
+  samarbejde: { sentence: "Når vi hjælper hinanden, laver vi godt ___.", emoji: "🤝" },
+  // Kalos
+  eksperiment: { sentence: "I dag laver vi et spændende ___ med vand og salt.", emoji: "🧪" },
+  mikroskop: { sentence: "Med et ___ kan vi se helt bittesmå ting.", emoji: "🔬" },
+  jordklode: { sentence: "Vi bor alle sammen på den samme blå ___.", emoji: "🌍" },
+  museum: { sentence: "På et ___ kan man se gamle skatte og fossiler.", emoji: "🏛️" },
+  opfindelse: { sentence: "Cyklen og flyvemaskinen var en smart ___.", emoji: "💡" },
+  udholdenhed: { sentence: "Man klarer svære baner med god ___.", emoji: "💪" },
 };
 
 /**
- * Generates a contextual Danish sentence puzzle for any word in Nora's 480-word list.
+ * Generates a contextual Danish sentence puzzle for any word in Nora's 720-word list.
  * Uses crafted sentences when available and builds clean, natural Danish fallback
  * prompts with a phonetic/syllable clue for remaining words.
  */

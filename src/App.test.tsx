@@ -153,7 +153,7 @@ describe('Nora Lynord App Test Suite', () => {
     expect(await screen.findByText('Noras Pokédex')).toBeInTheDocument();
     
     expect(await screen.findByText('20')).toBeInTheDocument(); // 20 stars earned (10 from words + 10 from world completion)
-    // Verify 1/48 badges earned
-    expect(screen.getByText('1 / 48 badges optjent')).toBeInTheDocument();
+    // Verify 1/72 badges earned
+    expect(screen.getByText('1 / 72 badges optjent')).toBeInTheDocument();
   }, 15000);
 });

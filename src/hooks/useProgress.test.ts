@@ -58,8 +58,8 @@ describe("useProgress & validateProgress Hardening Tests", () => {
 
     it("strips invalid, negative, or out-of-bounds world IDs", () => {
       const raw = {
-        unlockedWorlds: [-1, 0, 1, 5, 999, "invalid"],
-        completedWorlds: [-10, 2, 50, null],
+        unlockedWorlds: [-1, 0, 1, 5, MAX_WORLD_ID + 1, 999, "invalid"],
+        completedWorlds: [-10, 2, MAX_WORLD_ID + 1, null],
       };
       const validated = validateProgress(raw);
       expect(validated.unlockedWorlds).toEqual([1, 2, 3, 5]);
@@ -141,7 +141,7 @@ describe("useProgress & validateProgress Hardening Tests", () => {
       expect(result.current.progress.stars).toBe(REWARDS.WORLD_COMPLETION);
     });
 
-    it("does not unlock World 49 when World 48 (MAX_WORLD_ID) is completed", () => {
+    it("does not unlock World 73 when World 72 (MAX_WORLD_ID) is completed", () => {
       const { result } = renderHook(() => useProgress());
 
       act(() => {

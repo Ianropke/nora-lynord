@@ -60,7 +60,7 @@ export function SpellWordGame({ world, onComplete, onBack, onWordAttempt, rng }:
   const phonicsTip = getPhonicsTip(currentWord);
   const syllables = splitIntoSyllables(currentWord);
 
-  // Higher regions (Johto, Hoenn, Sinnoh) add 1-2 plausible distractor letters for extra challenge
+  // Higher regions (Johto, Hoenn, Sinnoh, Unova, Kalos) add 1-2 plausible distractor letters for extra challenge
   const distractorCount = world.id >= 25 ? 2 : world.id >= 13 ? 1 : 0;
 
   const isLongWord = currentWord.length > 8;

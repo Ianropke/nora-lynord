@@ -53,7 +53,9 @@ export function unlockAudio(): void {
   if ("speechSynthesis" in window) {
     try {
       window.speechSynthesis.getVoices();
-    } catch {}
+    } catch {
+      // Ignore SpeechSynthesis initialization errors
+    }
   }
 }
 
