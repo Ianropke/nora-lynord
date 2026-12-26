@@ -2,25 +2,16 @@ import { useState, useEffect, useMemo } from "react";
 import { ArrowLeft, Check, RotateCcw, Volume2, Lightbulb, Flame } from "lucide-react";
 import confetti from "canvas-confetti";
 import { shuffle } from "../utils/shuffle";
-import { playCorrectSound, playWrongSound } from "../hooks/useAudio";
+import { playCorrectSound, playWrongSound, speakDanishText } from "../hooks/useAudio";
 import { Pokeball, MultiplicationArrayVisual } from "./VisualParts";
 
 function speakQuestion(text: string) {
-  if (!("speechSynthesis" in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-    const formatted = text
-      .replace(/×|\*/g, " gange ")
-      .replace(/\+/g, " plus ")
-      .replace(/-/g, " minus ")
-      .replace(/=/g, " er ");
-    const utterance = new SpeechSynthesisUtterance(formatted);
-    utterance.lang = "da-DK";
-    utterance.rate = 0.85;
-    window.speechSynthesis.speak(utterance);
-  } catch {
-    // Ignore speech synthesis errors
-  }
+  const formatted = text
+    .replace(/×|\*/g, " gange ")
+    .replace(/\+/g, " plus ")
+    .replace(/-/g, " minus ")
+    .replace(/=/g, " er ");
+  speakDanishText(formatted, { rate: 0.85 });
 }
 
 interface Question {

@@ -513,6 +513,13 @@ export function useProgress() {
     saveUpdater(() => ({ ...defaultProgress }));
   }, [saveUpdater]);
 
+  const restoreProgress = useCallback(
+    (next: Progress) => {
+      saveUpdater(() => validateProgress(next));
+    },
+    [saveUpdater]
+  );
+
   // Sync across browser tabs
   useEffect(() => {
     const handler = (e: StorageEvent) => {
@@ -536,6 +543,7 @@ export function useProgress() {
     unlockWorld,
     completeWorld,
     resetProgress,
+    restoreProgress,
     completeStory,
     completeMathQuiz,
     completeTimesTable,

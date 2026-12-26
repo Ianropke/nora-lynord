@@ -226,5 +226,22 @@ describe("useProgress & validateProgress Hardening Tests", () => {
 
       expect(result.current.progress.stars).toBe(10);
     });
+
+    it("restores progress from backup and sanitizes invalid fields", () => {
+      const { result } = renderHook(() => useProgress());
+
+      act(() => {
+        result.current.restoreProgress({
+          ...defaultProgress,
+          stars: 42,
+          unlockedWorlds: [1, 2, 999],
+          hardWords: ["hvad", ""],
+        });
+      });
+
+      expect(result.current.progress.stars).toBe(42);
+      expect(result.current.progress.unlockedWorlds).toEqual([1, 2]);
+      expect(result.current.progress.hardWords).toEqual(["hvad"]);
+    });
   });
 });

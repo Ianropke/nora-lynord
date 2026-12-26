@@ -38,7 +38,7 @@ async function validate() {
   const { stories } = storiesModule;
 
   let errorsCount = 0;
-  let warningsCount = 0;
+  const warningsCount = 0;
 
   // 1. Validate Regions and World count
   console.log(`📦 Checking Regions and Worlds (Target: 72 worlds, 6 regions)...`);
@@ -114,22 +114,33 @@ async function validate() {
     );
 
     let missingAudioCount = 0;
+    const missingWords: string[] = [];
     allWordTexts.forEach((word) => {
       const filename = `${toAudioFilename(word)}.mp3`;
       if (!existingAudioFiles.has(filename)) {
         missingAudioCount++;
-        warningsCount++;
+        missingWords.push(word);
+        errorsCount++;
       }
     });
 
+    for (const sfx of ["correct.mp3", "wrong.mp3"]) {
+      if (!existingAudioFiles.has(sfx)) {
+        console.error(`❌ ERROR: Missing sound effect file public/audio/${sfx}`);
+        errorsCount++;
+      }
+    }
+
     const orphanFiles = Array.from(existingAudioFiles).filter(
-      (file) => file.endsWith(".mp3") && !expectedAudioFilenames.has(file)
+      (file) => file.endsWith(".mp3") && !["correct.mp3", "wrong.mp3"].includes(file) && !expectedAudioFilenames.has(file)
     );
 
     if (missingAudioCount > 0) {
-      console.warn(`  ⚠️ WARNING: ${missingAudioCount} words do not have pre-generated .mp3 files in public/audio/ (App will fallback to Web Speech TTS)`);
+      console.error(
+        `  ❌ ERROR: ${missingAudioCount} words are missing .mp3 files in public/audio/: ${missingWords.slice(0, 15).join(", ")}${missingWords.length > 15 ? "..." : ""}`
+      );
     } else {
-      console.log(`  ✓ 100% of all ${allWordTexts.length} words have corresponding .mp3 audio files!`);
+      console.log(`  ✓ 100% of all ${allWordTexts.length} words and SFX have corresponding .mp3 audio files!`);
     }
 
     if (orphanFiles.length > 0) {

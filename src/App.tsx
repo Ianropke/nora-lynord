@@ -4,11 +4,14 @@ import {
   useEffect,
   useRef,
   useMemo,
+  lazy,
+  Suspense,
 } from "react";
 import {
   BookOpen,
   ChevronRight,
   Volume2,
+  VolumeX,
   ArrowLeft,
   Trophy,
   Target,
@@ -26,6 +29,7 @@ import {
   Sparkles,
   Brain,
   Crown,
+  Download,
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { worlds, regions, type World } from "./data/words";
@@ -39,6 +43,8 @@ import {
   unlockAudio,
   playCorrectSound,
   playWrongSound,
+  isSfxMuted,
+  setSfxMuted,
 } from "./hooks/useAudio";
 import { shuffle } from "./utils/shuffle";
 import {
@@ -54,19 +60,51 @@ import {
 } from "./utils/spacedRepetition";
 
 import { Pokeball, CompanionBadge, SyllableWord } from "./components/VisualParts";
-import { TrophyCabinet } from "./components/TrophyCabinet";
-import { MemoryGame } from "./components/MemoryGame";
-import { SpellWordGame } from "./components/SpellWordGame";
-import { TrainGame } from "./components/TrainGame";
-import { StoryShelf } from "./components/StoryShelf";
-import { StoryReader } from "./components/StoryReader";
-import { MathShelf } from "./components/MathShelf";
-import { MathQuiz } from "./components/MathQuiz";
-import { TimesTableShelf } from "./components/TimesTableShelf";
-import { TimesTableGame } from "./components/TimesTableGame";
-import { BossBattleGame } from "./components/BossBattleGame";
-import { SentenceDetectiveGame } from "./components/SentenceDetectiveGame";
-import { DailyMissionGame } from "./components/DailyMissionGame";
+
+const TrophyCabinet = lazy(() =>
+  import("./components/TrophyCabinet").then((m) => ({ default: m.TrophyCabinet }))
+);
+const MemoryGame = lazy(() =>
+  import("./components/MemoryGame").then((m) => ({ default: m.MemoryGame }))
+);
+const SpellWordGame = lazy(() =>
+  import("./components/SpellWordGame").then((m) => ({ default: m.SpellWordGame }))
+);
+const TrainGame = lazy(() =>
+  import("./components/TrainGame").then((m) => ({ default: m.TrainGame }))
+);
+const StoryShelf = lazy(() =>
+  import("./components/StoryShelf").then((m) => ({ default: m.StoryShelf }))
+);
+const StoryReader = lazy(() =>
+  import("./components/StoryReader").then((m) => ({ default: m.StoryReader }))
+);
+const MathShelf = lazy(() =>
+  import("./components/MathShelf").then((m) => ({ default: m.MathShelf }))
+);
+const MathQuiz = lazy(() =>
+  import("./components/MathQuiz").then((m) => ({ default: m.MathQuiz }))
+);
+const TimesTableShelf = lazy(() =>
+  import("./components/TimesTableShelf").then((m) => ({ default: m.TimesTableShelf }))
+);
+const TimesTableGame = lazy(() =>
+  import("./components/TimesTableGame").then((m) => ({ default: m.TimesTableGame }))
+);
+const BossBattleGame = lazy(() =>
+  import("./components/BossBattleGame").then((m) => ({ default: m.BossBattleGame }))
+);
+const SentenceDetectiveGame = lazy(() =>
+  import("./components/SentenceDetectiveGame").then((m) => ({ default: m.SentenceDetectiveGame }))
+);
+const DailyMissionGame = lazy(() =>
+  import("./components/DailyMissionGame").then((m) => ({ default: m.DailyMissionGame }))
+);
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
 
 type Screen =
   | { type: "home" }
@@ -178,6 +216,8 @@ function HomeScreen({
   onOpenDailyMission,
   onOpenClinic,
   progress,
+  canInstallApp,
+  onInstallApp,
 }: {
   onSelectWorld: (worldId: number) => void;
   onOpenTrophies: () => void;
@@ -187,9 +227,19 @@ function HomeScreen({
   onOpenDailyMission: () => void;
   onOpenClinic: () => void;
   progress: ReturnType<typeof useProgress>["progress"];
+  canInstallApp?: boolean;
+  onInstallApp?: () => void;
 }) {
   const firstRegion = regions[0];
   const [selectedRegionId, setSelectedRegionId] = useState(firstRegion ? firstRegion.id : "kanto");
+  const [sfxMuted, setSfxMutedState] = useState(() => isSfxMuted());
+  const toggleSfxMute = () => {
+    setSfxMutedState((prev) => {
+      const next = !prev;
+      setSfxMuted(next);
+      return next;
+    });
+  };
   const regionTabsRef = useRef<HTMLDivElement>(null);
   const [showRegionScrollHint, setShowRegionScrollHint] = useState(false);
 
@@ -262,6 +312,18 @@ function HomeScreen({
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            onClick={toggleSfxMute}
+            className="btn-touch glass rounded-full p-2 border border-white/15 hover:bg-white/20 transition-colors"
+            aria-label={sfxMuted ? "Slå lydeffekter til" : "Slå lydeffekter fra"}
+            title={sfxMuted ? "Lydeffekter fra" : "Lydeffekter til"}
+          >
+            {sfxMuted ? (
+              <VolumeX className="w-4 h-4 text-white/60" />
+            ) : (
+              <Volume2 className="w-4 h-4 text-amber-300" />
+            )}
+          </button>
           {progress.dailyStreak > 0 && (
             <div
               className="flex items-center gap-1 bg-orange-500/20 border border-orange-400/40 text-orange-200 px-2.5 py-1.5 rounded-full text-xs font-black"
@@ -274,6 +336,16 @@ function HomeScreen({
           <BadgeCounter count={progress.stars} />
         </div>
       </div>
+
+      {canInstallApp && onInstallApp && (
+        <button
+          onClick={onInstallApp}
+          className="btn-touch w-full mb-4 glass-strong rounded-2xl px-4 py-3 border border-indigo-400/35 flex items-center justify-center gap-2 text-xs font-black text-indigo-100 hover:bg-indigo-500/25 transition"
+        >
+          <Download className="w-4 h-4 text-indigo-300" />
+          Installer Noras Lynord som app på din PC
+        </button>
+      )}
 
       {/* Evolving Companion Trainer Card */}
       <div className="glass-strong rounded-3xl p-4 mb-4 animate-slide-up pokeball-bg border border-white/15">
@@ -878,6 +950,7 @@ function FindScreen({
   const [shakeId, setShakeId] = useState<string | null>(null);
   const [correct, setCorrect] = useState<string | null>(null);
   const [mistakes, setMistakes] = useState(0);
+  const [missedWords, setMissedWords] = useState<string[]>([]);
   const [combo, setCombo] = useState(0);
   const [finished, setFinished] = useState(false);
 
@@ -954,6 +1027,9 @@ function FindScreen({
       setShakeId(picked);
       setCombo(0);
       setMistakes((m) => m + 1);
+      setMissedWords((prev) =>
+        prev.includes(word.text) ? prev : [...prev, word.text]
+      );
       recordWordAttempt(word.text, false);
       playWrongSound();
       setTimeout(() => setShakeId(null), 500);
@@ -977,11 +1053,30 @@ function FindScreen({
           <h2 className="text-3xl font-black mb-2">
             {perfect ? "Gotcha!" : "Godt klaret!"}
           </h2>
-          <p className="text-white/75 mb-6 text-sm font-semibold">
+          <p className="text-white/75 mb-4 text-sm font-semibold">
             {perfect
               ? `Alle ${world.words.length} ord fanget! Du fik en ny badge! ⚡`
               : `Du havde ${mistakes} fejl — de er gemt i din Ord-Klinik, så vi kan gøre dem stærke!`}
           </p>
+          {!perfect && missedWords.length > 0 && (
+            <div className="mb-5 bg-black/25 rounded-2xl p-3 border border-white/10">
+              <p className="text-[11px] font-black text-amber-200 uppercase tracking-wider mb-2">
+                Tryk for at høre igen
+              </p>
+              <div className="flex flex-wrap gap-2 justify-center">
+                {missedWords.slice(0, 3).map((w) => (
+                  <button
+                    key={w}
+                    onClick={() => playWord(w)}
+                    className="btn-touch flex items-center gap-1.5 rounded-full bg-rose-500/20 border border-rose-400/35 px-3 py-1.5 text-xs font-black text-white hover:bg-rose-500/35 transition"
+                  >
+                    <Volume2 className="w-3.5 h-3.5 text-amber-300" />
+                    {w}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="flex gap-3 justify-center">
             <button
               onClick={onBack}
@@ -994,6 +1089,7 @@ function FindScreen({
                 onClick={() => {
                   setIndex(0);
                   setMistakes(0);
+                  setMissedWords([]);
                   setCombo(0);
                   setFinished(false);
                 }}
@@ -1089,7 +1185,68 @@ function FindScreen({
 // APP (Root)
 // ────────────────────────────────────────────────────────────
 export default function App() {
-  const [screen, setScreen] = useState<Screen>({ type: "home" });
+  const [screen, setScreenState] = useState<Screen>({ type: "home" });
+  const isPoppingRef = useRef(false);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onAppInstalled = () => setInstallPrompt(null);
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onAppInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onAppInstalled);
+    };
+  }, []);
+
+  const handleInstallApp = useCallback(async () => {
+    if (!installPrompt) return;
+    try {
+      await installPrompt.prompt();
+      await installPrompt.userChoice;
+    } catch {
+      // Ignore install prompt errors
+    } finally {
+      setInstallPrompt(null);
+    }
+  }, [installPrompt]);
+
+  const setScreen = useCallback((next: Screen) => {
+    setScreenState((prev) => {
+      if (JSON.stringify(prev) === JSON.stringify(next)) return prev;
+      if (!isPoppingRef.current && typeof window !== "undefined") {
+        try {
+          window.history.pushState({ noraScreen: next }, "");
+        } catch {
+          // Ignore history API errors
+        }
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.history.replaceState({ noraScreen: { type: "home" } }, "");
+    } catch {
+      // Ignore history API errors
+    }
+    const onPopState = (event: PopStateEvent) => {
+      const state = event.state as { noraScreen?: Screen } | null;
+      isPoppingRef.current = true;
+      setScreenState(state?.noraScreen ?? { type: "home" });
+      isPoppingRef.current = false;
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
   const {
     progress,
     addStars,
@@ -1103,6 +1260,7 @@ export default function App() {
     completeTimesTable,
     completeTimesTableCount,
     resetProgress,
+    restoreProgress,
   } = useProgress();
 
   const goHome = useCallback(() => setScreen({ type: "home" }), []);
@@ -1152,11 +1310,18 @@ export default function App() {
       {/* Subtle layered artwork + cosmic aurora veil */}
       <div
         className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat opacity-20 pointer-events-none"
-        style={{ backgroundImage: "url('/bg.png')" }}
+        style={{ backgroundImage: "url('/bg.webp')" }}
       />
       <FloatingParticles />
 
       <div className="relative z-10 max-w-lg mx-auto min-h-screen flex flex-col">
+        <Suspense
+          fallback={
+            <div className="min-h-screen flex items-center justify-center text-white/75 font-bold">
+              Indlæser...
+            </div>
+          }
+        >
         {screen.type === "home" && (
           <HomeScreen
             onSelectWorld={goWorldMenu}
@@ -1167,6 +1332,8 @@ export default function App() {
             onOpenDailyMission={goDailyMission}
             onOpenClinic={goClinic}
             progress={progress}
+            canInstallApp={Boolean(installPrompt)}
+            onInstallApp={handleInstallApp}
           />
         )}
 
@@ -1177,6 +1344,7 @@ export default function App() {
             onSelectCompanion={setCompanion}
             onOpenClinic={goClinic}
             onResetProgress={resetProgress}
+            onRestoreProgress={restoreProgress}
           />
         )}
 
@@ -1353,6 +1521,7 @@ export default function App() {
             }}
           />
         )}
+        </Suspense>
       </div>
     </div>
   );

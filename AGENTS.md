@@ -41,7 +41,7 @@ Read the following before changing the related area:
 
 - There is no database, migration system, backend API, authentication layer, or server-side source of truth. Progress is browser-local `localStorage`; do not introduce server assumptions or destructive schema changes as a shortcut for tests.
 - Runtime vocabulary/audio assets are local. Browser `SpeechSynthesis` is the fallback. The audio-generation scripts call Google Cloud Text-to-Speech and require `GOOGLE_TTS_API_KEY`; never commit that key or generated credentials.
-- The app has a web manifest, but no service worker or offline-cache implementation is present. Do not describe offline support as implemented unless a service worker is added and verified.
+- The app has a web manifest and `public/sw.js` service worker that precaches the app shell (with hashed `dist/assets/*` injected at build time by `vite.config.ts`) and caches word audio files at runtime after first playback. Do not claim all 720 words are guaranteed offline before first playback or airplane-mode device verification.
 
 ## Security and secrets
 

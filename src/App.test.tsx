@@ -156,4 +156,20 @@ describe('Nora Lynord App Test Suite', () => {
     // Verify 1/72 badges earned
     expect(screen.getByText('1 / 72 badges optjent')).toBeInTheDocument();
   }, 15000);
+
+  it('supports browser back navigation (popstate) and SFX mute toggle', async () => {
+    render(<App />);
+    const muteBtn = screen.getByLabelText('Slå lydeffekter fra');
+    fireEvent.click(muteBtn);
+    expect(screen.getByLabelText('Slå lydeffekter til')).toBeInTheDocument();
+    expect(localStorage.getItem('nora-lynord-sfx-muted')).toBe('true');
+
+    fireEvent.click(screen.getByText('Pallet Town'));
+    expect(await screen.findByText(/Rute 1/)).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate', { state: { noraScreen: { type: 'home' } } }));
+    });
+    expect(await screen.findByText('Noras Pokédex')).toBeInTheDocument();
+  });
 });

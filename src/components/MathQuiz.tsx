@@ -3,26 +3,17 @@ import { ArrowLeft, Check, RotateCcw, Volume2, Lightbulb, Flame } from "lucide-r
 import confetti from "canvas-confetti";
 import { mathQuizzes } from "../data/math";
 import { shuffle } from "../utils/shuffle";
-import { playCorrectSound, playWrongSound } from "../hooks/useAudio";
+import { playCorrectSound, playWrongSound, speakDanishText } from "../hooks/useAudio";
 import { Pokeball, MathVisualScaffold } from "./VisualParts";
 
 function speakMath(text: string) {
-  if (!("speechSynthesis" in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-    const formatted = text
-      .replace(/\?/g, " hvad ")
-      .replace(/\+/g, " plus ")
-      .replace(/-/g, " minus ")
-      .replace(/×|\*/g, " gange ")
-      .replace(/=/g, " er lig med ");
-    const utterance = new SpeechSynthesisUtterance(formatted);
-    utterance.lang = "da-DK";
-    utterance.rate = 0.85;
-    window.speechSynthesis.speak(utterance);
-  } catch {
-    // Ignore speech synthesis errors
-  }
+  const formatted = text
+    .replace(/\?/g, " hvad ")
+    .replace(/\+/g, " plus ")
+    .replace(/-/g, " minus ")
+    .replace(/×|\*/g, " gange ")
+    .replace(/=/g, " er lig med ");
+  speakDanishText(formatted, { rate: 0.85 });
 }
 
 interface MathQuizProps {

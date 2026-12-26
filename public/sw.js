@@ -1,9 +1,18 @@
-const CACHE_NAME = "nora-lynord-cache-v2";
-const ASSETS_TO_CACHE = [
+const CACHE_NAME = "nora-lynord-cache-v3";
+const BASE_ASSETS = [
+  "/",
+  "/index.html",
   "/manifest.webmanifest",
   "/favicon.svg",
-  "/bg.png",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/apple-touch-icon.png",
+  "/bg.webp",
+  "/audio/correct.mp3",
+  "/audio/wrong.mp3",
 ];
+const BUILD_ASSETS = [/*__PRECACHE_ASSETS__*/];
+const ASSETS_TO_CACHE = Array.from(new Set([...BASE_ASSETS, ...BUILD_ASSETS]));
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -41,12 +50,12 @@ self.addEventListener("fetch", (event) => {
           }
           return networkResponse;
         })
-        .catch(() => caches.match(event.request).then((res) => res || caches.match("/")))
+        .catch(() => caches.match(event.request).then((res) => res || caches.match("/index.html") || caches.match("/")))
     );
     return;
   }
 
-  // Cache-first with background refresh for static assets & audio
+  // Cache-first with runtime caching for static assets & audio
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       if (cachedResponse) {

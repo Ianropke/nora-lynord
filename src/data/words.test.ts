@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { regions, worlds } from "./words";
+import { toAudioFilename } from "../hooks/useAudio";
 
 describe("word-trainer data integrity", () => {
   it("keeps the six language levels and twelve routes per level", () => {
@@ -30,5 +31,21 @@ describe("word-trainer data integrity", () => {
     expect(new Set(wordIds).size).toBe(wordIds.length);
     expect(wordTexts).toHaveLength(720);
     expect(new Set(wordTexts).size).toBe(wordTexts.length);
+  });
+
+  it("has an audio file for every word and both sound effects", () => {
+    const audioFiles = Object.keys(import.meta.glob("../../public/audio/*.mp3"));
+    const existingFiles = new Set(
+      audioFiles.map((filePath) => filePath.split("/").pop() ?? "")
+    );
+
+    expect(existingFiles.has("correct.mp3")).toBe(true);
+    expect(existingFiles.has("wrong.mp3")).toBe(true);
+
+    const missingWords = worlds
+      .flatMap((world) => world.words.map((word) => word.text))
+      .filter((text) => !existingFiles.has(`${toAudioFilename(text)}.mp3`));
+
+    expect(missingWords).toEqual([]);
   });
 });

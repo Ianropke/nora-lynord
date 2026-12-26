@@ -3,7 +3,7 @@ import { ArrowLeft, Volume2, Eye, Check, Sparkles, Search } from "lucide-react";
 import confetti from "canvas-confetti";
 import { worlds, type World } from "../data/words";
 import { getSentencePuzzleForWord } from "../data/sentences";
-import { playWord, stopAudio, playCorrectSound, playWrongSound } from "../hooks/useAudio";
+import { playWord, stopAudio, playCorrectSound, playWrongSound, speakDanishText } from "../hooks/useAudio";
 import { shuffle } from "../utils/shuffle";
 import { selectSmartDistractors } from "../utils/danishPhonics";
 import { SyllableWord } from "./VisualParts";
@@ -16,17 +16,8 @@ interface SentenceDetectiveGameProps {
 }
 
 function speakDanishSentence(sentence: string) {
-  if (!("speechSynthesis" in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-    const spoken = sentence.replace("___", " ... øh ... ");
-    const utterance = new SpeechSynthesisUtterance(spoken);
-    utterance.lang = "da-DK";
-    utterance.rate = 0.85;
-    window.speechSynthesis.speak(utterance);
-  } catch {
-    // Ignore speech synthesis errors
-  }
+  const spoken = sentence.replace("___", " ... øh ... ");
+  speakDanishText(spoken, { rate: 0.85 });
 }
 
 export function SentenceDetectiveGame({

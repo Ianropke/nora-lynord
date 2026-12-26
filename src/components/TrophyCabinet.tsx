@@ -1,9 +1,11 @@
-import { useState } from "react";
-import { Trophy, Star, ArrowLeft, Sparkles, Brain, Flame, Crown, Check } from "lucide-react";
-import type { Progress } from "../hooks/useProgress";
+import { useRef, useState, useMemo } from "react";
+import { Trophy, Star, ArrowLeft, Sparkles, Brain, Flame, Crown, Check, Download, Upload, WifiOff } from "lucide-react";
+import { CURRENT_PROGRESS_VERSION, validateProgress, type Progress } from "../hooks/useProgress";
 import { worlds } from "../data/words";
 import { stories } from "../data/stories";
 import { mathQuizzes } from "../data/math";
+import { getPhonicsTip } from "../utils/danishPhonics";
+import { downloadAllAudioForOffline } from "../utils/offlineCache";
 import {
   COMPANIONS,
   getCompanionEvolution,
@@ -18,6 +20,7 @@ interface TrophyCabinetProps {
   onSelectCompanion?: (id: CompanionId) => void;
   onOpenClinic?: () => void;
   onResetProgress?: () => void;
+  onRestoreProgress?: (progress: Progress) => void;
 }
 
 const PRIZES = [
@@ -38,12 +41,123 @@ export function TrophyCabinet({
   onSelectCompanion,
   onOpenClinic,
   onResetProgress,
+  onRestoreProgress,
 }: TrophyCabinetProps) {
   const [tab, setTab] = useState<"prizes" | "companion" | "insights">("prizes");
+  const [backupMessage, setBackupMessage] = useState<string | null>(null);
+  const [offlineState, setOfflineState] = useState<{
+    running: boolean;
+    done: number;
+    total: number;
+    message: string | null;
+  }>({ running: false, done: 0, total: 722, message: null });
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleDownloadOfflineAudio = async () => {
+    setOfflineState({ running: true, done: 0, total: 722, message: null });
+    try {
+      const result = await downloadAllAudioForOffline((done, total) => {
+        setOfflineState((prev) => ({ ...prev, running: true, done, total }));
+      });
+      setOfflineState({
+        running: false,
+        done: result.cached,
+        total: result.total,
+        message:
+          result.failed === 0
+            ? `Klar til flytilstand! Alle ${result.cached} lydfiler er gemt offline.`
+            : `${result.cached} af ${result.total} gemt offline (${result.failed} fejlede).`,
+      });
+    } catch {
+      setOfflineState({
+        running: false,
+        done: 0,
+        total: 722,
+        message: "Kunne ikke gemme lydfiler offline i denne browser.",
+      });
+    }
+  };
 
   const earnedBadges = worlds.filter((w) => progress.completedWorlds.includes(w.id));
   const stats = getOverallMasteryStats(progress.wordMastery);
   const evolution = getCompanionEvolution(progress.companionId, progress.stars);
+
+  const phonicsInsights = useMemo(() => {
+    const groups = new Map<string, { label: string; correct: number; wrong: number; words: string[] }>();
+    for (const [word, rec] of Object.entries(progress.wordMastery)) {
+      if (rec.wrong <= 0 && rec.correct <= 0) continue;
+      const tip = getPhonicsTip(word);
+      if (!tip) continue;
+      const existing = groups.get(tip.label) ?? {
+        label: tip.label,
+        correct: 0,
+        wrong: 0,
+        words: [],
+      };
+      existing.correct += rec.correct;
+      existing.wrong += rec.wrong;
+      if (rec.wrong > 0 && !existing.words.includes(word)) {
+        existing.words.push(word);
+      }
+      groups.set(tip.label, existing);
+    }
+    return Array.from(groups.values())
+      .filter((g) => g.wrong > 0)
+      .map((g) => ({
+        ...g,
+        total: g.correct + g.wrong,
+        accuracy: Math.round((g.correct / Math.max(1, g.correct + g.wrong)) * 100),
+      }))
+      .sort((a, b) => b.wrong - a.wrong || a.accuracy - b.accuracy)
+      .slice(0, 6);
+  }, [progress.wordMastery]);
+
+  const handleDownloadBackup = () => {
+    try {
+      const payload = {
+        version: CURRENT_PROGRESS_VERSION,
+        exportedAt: new Date().toISOString(),
+        data: progress,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `noras-lynord-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setBackupMessage("Backup gemt som fil.");
+    } catch {
+      setBackupMessage("Kunne ikke gemme backup.");
+    }
+  };
+
+  const handleRestoreFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !onRestoreProgress) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        const rawData =
+          parsed && typeof parsed === "object" && "data" in parsed
+            ? (parsed as { data: unknown }).data
+            : parsed;
+        const validated = validateProgress(rawData);
+        onRestoreProgress(validated);
+        setBackupMessage(`Backup gendannet (${validated.stars} stjerner).`);
+      } catch {
+        setBackupMessage("Ugyldig backup-fil.");
+      }
+    };
+    reader.onerror = () => setBackupMessage("Kunne ikke læse filen.");
+    reader.readAsText(file);
+  };
 
   return (
     <div className="min-h-full px-4 py-6 flex flex-col max-w-lg mx-auto">
@@ -326,6 +440,114 @@ export function TrophyCabinet({
                   </div>
                 )}
               </div>
+            </div>
+
+            {/* Phonics Pattern Breakdown */}
+            <div className="glass-strong rounded-3xl p-5 border border-indigo-400/25">
+              <h3 className="text-sm font-black text-white mb-1">Lydmønstre der driller</h3>
+              <p className="text-xs text-white/60 font-semibold mb-3">
+                Grupperet ud fra fejl i Noras faktiske ordforsøg
+              </p>
+              {phonicsInsights.length === 0 ? (
+                <p className="text-xs text-white/65 font-semibold">
+                  Ingen registrerede fejl i lydmønstre endnu.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {phonicsInsights.map((item) => (
+                    <div
+                      key={item.label}
+                      className="bg-black/25 rounded-2xl p-3 border border-white/10"
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="text-xs font-black text-white">{item.label}</span>
+                        <span className="text-[11px] font-bold text-amber-300 shrink-0">
+                          {item.wrong} fejl · {item.accuracy}% rigtig
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mb-1.5">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-rose-400 to-emerald-400"
+                          style={{ width: `${item.accuracy}%` }}
+                        />
+                      </div>
+                      <p className="text-[11px] text-white/65 font-semibold">
+                        Ord: {item.words.slice(0, 6).join(", ")}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Offline Audio Download */}
+            <div className="glass-strong rounded-3xl p-5 border border-cyan-400/20">
+              <div className="flex items-center gap-2 mb-1">
+                <WifiOff className="w-4 h-4 text-cyan-300" />
+                <h3 className="text-sm font-black text-white">Offline-lyd (fly & bil)</h3>
+              </div>
+              <p className="text-xs text-white/60 font-semibold mb-3">
+                Hent alle 720 ord og lydeffekter (~5,3 MB) på forhånd, så appen virker uden internet.
+              </p>
+              <button
+                onClick={handleDownloadOfflineAudio}
+                disabled={offlineState.running}
+                className="btn-touch w-full flex items-center justify-center gap-2 rounded-xl bg-cyan-500/20 border border-cyan-400/35 px-3 py-2.5 text-xs font-black text-cyan-100 hover:bg-cyan-500/30 transition disabled:opacity-60"
+              >
+                <Download className="w-4 h-4" />
+                {offlineState.running
+                  ? `Henter ${offlineState.done} / ${offlineState.total} lydfiler...`
+                  : "Hent alle ord til offline"}
+              </button>
+              {offlineState.running && (
+                <div className="mt-2.5 w-full h-2 rounded-full bg-white/10 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-sky-500 transition-all duration-150"
+                    style={{
+                      width: `${Math.round(
+                        (offlineState.done / Math.max(1, offlineState.total)) * 100
+                      )}%`,
+                    }}
+                  />
+                </div>
+              )}
+              {offlineState.message && (
+                <p className="mt-2.5 text-xs font-bold text-cyan-200">{offlineState.message}</p>
+              )}
+            </div>
+
+            {/* Backup & Restore */}
+            <div className="glass-strong rounded-3xl p-5 border border-emerald-400/20">
+              <h3 className="text-sm font-black text-white mb-1">Backup af fremskridt</h3>
+              <p className="text-xs text-white/60 font-semibold mb-3">
+                Gem stjerner og ordmestring som en fil, eller gendan en tidligere backup.
+              </p>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  onClick={handleDownloadBackup}
+                  className="btn-touch flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/35 px-3 py-2.5 text-xs font-black text-emerald-100 hover:bg-emerald-500/30 transition"
+                >
+                  <Download className="w-4 h-4" /> Gem backup
+                </button>
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={!onRestoreProgress}
+                  className="btn-touch flex items-center justify-center gap-1.5 rounded-xl bg-sky-500/20 border border-sky-400/35 px-3 py-2.5 text-xs font-black text-sky-100 hover:bg-sky-500/30 transition disabled:opacity-40"
+                >
+                  <Upload className="w-4 h-4" /> Gendan backup
+                </button>
+              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/json,.json"
+                onChange={handleRestoreFile}
+                className="hidden"
+                aria-label="Vælg backup-fil"
+              />
+              {backupMessage && (
+                <p className="mt-2.5 text-xs font-bold text-emerald-200">{backupMessage}</p>
+              )}
             </div>
 
             {/* Learning Science Summary */}

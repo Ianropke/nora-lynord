@@ -56,5 +56,5 @@ Read [`AGENTS.md`](AGENTS.md) before making repository changes. It defines sourc
 ## Known limitations
 
 - The 720 vocabulary entries are unique, but 253 words do not currently have a matching local MP3; they use browser speech fallback.
-- The web manifest is present, but there is no service worker/offline cache yet.
+- `public/sw.js` precaches the app shell (HTML, built JS/CSS bundles injected at build time, icons, background, and SFX) and caches word `.mp3` files at runtime after first playback. Full cold-start offline playback of all 720 words requires testing in airplane mode on the target device.
 - The reading catalog currently has fewer regions than the word and math progressions.

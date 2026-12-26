@@ -83,6 +83,32 @@ export function stopAudio(): void {
 }
 
 /**
+ * Shared Danish Web Speech API helper for non-word prompts
+ * (math questions, times tables, and detective sentences).
+ */
+export function speakDanishText(
+  text: string,
+  options?: { rate?: number; pitch?: number }
+): void {
+  if (!text || !("speechSynthesis" in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "da-DK";
+    utterance.rate = options?.rate ?? 0.85;
+    utterance.pitch = options?.pitch ?? 1.0;
+
+    const voices = window.speechSynthesis.getVoices();
+    const danishVoice = voices.find((v) => v.lang.startsWith("da"));
+    if (danishVoice) utterance.voice = danishVoice;
+
+    window.speechSynthesis.speak(utterance);
+  } catch {
+    // Ignore SpeechSynthesis errors
+  }
+}
+
+/**
  * Fallback: Use browser SpeechSynthesis API with Danish voice
  */
 function speakFallback(text: string, playbackId: number, onEnd?: () => void): void {
@@ -176,10 +202,32 @@ export function playWord(word: string, onEnd?: () => void): void {
   });
 }
 
+const SFX_MUTE_KEY = "nora-lynord-sfx-muted";
+
+export function isSfxMuted(): boolean {
+  try {
+    return typeof window !== "undefined" && window.localStorage.getItem(SFX_MUTE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function setSfxMuted(muted: boolean): void {
+  try {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(SFX_MUTE_KEY, muted ? "true" : "false");
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 /**
  * Sound effect helpers routed through central audio service.
+ * Respects the SFX mute toggle without silencing word pronunciation.
  */
 export function playCorrectSound(): void {
+  if (isSfxMuted()) return;
   try {
     const audio = new Audio("/audio/correct.mp3");
     audio.play().catch(() => {});
@@ -189,6 +237,7 @@ export function playCorrectSound(): void {
 }
 
 export function playWrongSound(): void {
+  if (isSfxMuted()) return;
   try {
     const audio = new Audio("/audio/wrong.mp3");
     audio.play().catch(() => {});
