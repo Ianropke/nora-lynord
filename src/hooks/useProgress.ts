@@ -42,6 +42,10 @@ export interface Progress {
   companionId: CompanionId;
   /** World IDs where Nora has defeated the Boss Arena */
   bossDefeatedWorlds: number[];
+  /** Total active practice time in seconds */
+  totalPracticeSeconds: number;
+  /** Active practice seconds keyed by local YYYY-MM-DD date */
+  practiceSecondsByDate: Record<string, number>;
 }
 
 export interface PersistedProgress {
@@ -73,6 +77,8 @@ export const defaultProgress: Progress = {
   dailyCompletedDate: null,
   companionId: "pikachu",
   bossDefeatedWorlds: [],
+  totalPracticeSeconds: 0,
+  practiceSecondsByDate: {},
 };
 
 function sanitizeWordMastery(raw: unknown): WordMasteryMap {
@@ -208,6 +214,24 @@ export function validateProgress(value: unknown): Progress {
   }
   unlockedWorlds = Array.from(requiredUnlocked).sort((a, b) => a - b);
 
+  let totalPracticeSeconds = 0;
+  if (
+    typeof candidateData["totalPracticeSeconds"] === "number" &&
+    Number.isFinite(candidateData["totalPracticeSeconds"])
+  ) {
+    totalPracticeSeconds = Math.max(0, Math.floor(candidateData["totalPracticeSeconds"]));
+  }
+
+  const practiceSecondsByDate: Record<string, number> = {};
+  const rawByDate = candidateData["practiceSecondsByDate"];
+  if (rawByDate && typeof rawByDate === "object" && !Array.isArray(rawByDate)) {
+    for (const [key, val] of Object.entries(rawByDate as Record<string, unknown>)) {
+      if (DATE_KEY_REGEX.test(key) && typeof val === "number" && Number.isFinite(val) && val > 0) {
+        practiceSecondsByDate[key] = Math.floor(val);
+      }
+    }
+  }
+
   return {
     unlockedWorlds,
     stars,
@@ -223,6 +247,8 @@ export function validateProgress(value: unknown): Progress {
     dailyCompletedDate,
     companionId,
     bossDefeatedWorlds,
+    totalPracticeSeconds,
+    practiceSecondsByDate,
   };
 }
 
@@ -520,6 +546,23 @@ export function useProgress() {
     [saveUpdater]
   );
 
+  const addPracticeSeconds = useCallback(
+    (seconds: number) => {
+      const clean = Math.floor(seconds);
+      if (!Number.isFinite(clean) || clean <= 0) return;
+      const dateKey = getLocalDateKey();
+      saveUpdater((prev) => ({
+        ...prev,
+        totalPracticeSeconds: prev.totalPracticeSeconds + clean,
+        practiceSecondsByDate: {
+          ...prev.practiceSecondsByDate,
+          [dateKey]: (prev.practiceSecondsByDate[dateKey] ?? 0) + clean,
+        },
+      }));
+    },
+    [saveUpdater]
+  );
+
   // Sync across browser tabs
   useEffect(() => {
     const handler = (e: StorageEvent) => {
@@ -544,6 +587,7 @@ export function useProgress() {
     completeWorld,
     resetProgress,
     restoreProgress,
+    addPracticeSeconds,
     completeStory,
     completeMathQuiz,
     completeTimesTable,
