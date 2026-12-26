@@ -30,6 +30,7 @@ import {
   Brain,
   Crown,
   Download,
+  Heart,
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { worlds, regions, type World } from "./data/words";
@@ -100,6 +101,9 @@ const SentenceDetectiveGame = lazy(() =>
 const DailyMissionGame = lazy(() =>
   import("./components/DailyMissionGame").then((m) => ({ default: m.DailyMissionGame }))
 );
+const ShowPooja = lazy(() =>
+  import("./components/ShowPooja").then((m) => ({ default: m.ShowPooja }))
+);
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -118,6 +122,7 @@ type Screen =
   | { type: "sentence"; worldId: number }
   | { type: "daily-mission"; mode: "daily" | "clinic" }
   | { type: "trophy-cabinet" }
+  | { type: "show-pooja" }
   | { type: "story-shelf" }
   | { type: "story-reader"; storyId: string }
   | { type: "math-shelf" }
@@ -210,6 +215,7 @@ function BackButton({ onClick }: { onClick: () => void }) {
 function HomeScreen({
   onSelectWorld,
   onOpenTrophies,
+  onOpenShowPooja,
   onOpenStories,
   onOpenMath,
   onOpenTimesTables,
@@ -221,6 +227,7 @@ function HomeScreen({
 }: {
   onSelectWorld: (worldId: number) => void;
   onOpenTrophies: () => void;
+  onOpenShowPooja: () => void;
   onOpenStories: () => void;
   onOpenMath: () => void;
   onOpenTimesTables: () => void;
@@ -392,6 +399,27 @@ function HomeScreen({
           </button>
         </div>
       </div>
+
+      {/* Vis Pooja Shortcut */}
+      <button
+        onClick={onOpenShowPooja}
+        className="w-full btn-touch mb-4 glass-strong rounded-2xl px-4 py-3 border border-pink-300/35 bg-gradient-to-r from-pink-500/20 via-rose-500/15 to-amber-500/15 flex items-center justify-between gap-3 hover:brightness-110 transition-all animate-slide-up"
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-pink-500/25 border border-pink-300/30 flex items-center justify-center shrink-0">
+            <Heart className="w-4 h-4 text-pink-300 fill-pink-300" />
+          </div>
+          <div className="text-left min-w-0">
+            <span className="block text-sm font-black text-white leading-tight">
+              Vis Pooja
+            </span>
+            <span className="block text-[11px] font-semibold text-pink-100/80 truncate">
+              Se hvad Nora har lært, tid brugt og svære ord
+            </span>
+          </div>
+        </div>
+        <ChevronRight className="w-4 h-4 text-pink-200 shrink-0" />
+      </button>
 
       {/* Adaptive Daily Mission Hero Card (Spaced Repetition + Interleaving) */}
       <button
@@ -1261,6 +1289,7 @@ export default function App() {
     completeTimesTableCount,
     resetProgress,
     restoreProgress,
+    addPracticeSeconds,
   } = useProgress();
 
   const goHome = useCallback(() => setScreen({ type: "home" }), []);
@@ -1269,6 +1298,7 @@ export default function App() {
     []
   );
   const goTrophies = useCallback(() => setScreen({ type: "trophy-cabinet" }), []);
+  const goShowPooja = useCallback(() => setScreen({ type: "show-pooja" }), []);
   const goStories = useCallback(() => setScreen({ type: "story-shelf" }), []);
   const goMath = useCallback(() => setScreen({ type: "math-shelf" }), []);
   const goTimesTables = useCallback(() => setScreen({ type: "times-table-shelf" }), []);
@@ -1281,6 +1311,43 @@ export default function App() {
     []
   );
   const getWorld = (id: number) => worlds.find((w) => w.id === id) ?? worlds[0]!;
+
+  // Track active practice seconds only while inside a learning screen & visible tab
+  const isPracticeScreen =
+    screen.type !== "home" &&
+    screen.type !== "trophy-cabinet" &&
+    screen.type !== "show-pooja";
+
+  useEffect(() => {
+    if (!isPracticeScreen || typeof window === "undefined") return;
+    let sessionStart = document.visibilityState === "visible" ? Date.now() : null;
+
+    const flush = () => {
+      if (sessionStart === null) return;
+      const elapsedSec = Math.floor((Date.now() - sessionStart) / 1000);
+      if (elapsedSec > 0) {
+        addPracticeSeconds(elapsedSec);
+        sessionStart = Date.now();
+      }
+    };
+
+    const interval = window.setInterval(flush, 15000);
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        flush();
+        sessionStart = null;
+      } else {
+        sessionStart = Date.now();
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
+      flush();
+    };
+  }, [isPracticeScreen, addPracticeSeconds]);
 
   // Scroll to top when switching screens
   useEffect(() => {
@@ -1326,6 +1393,7 @@ export default function App() {
           <HomeScreen
             onSelectWorld={goWorldMenu}
             onOpenTrophies={goTrophies}
+            onOpenShowPooja={goShowPooja}
             onOpenStories={goStories}
             onOpenMath={goMath}
             onOpenTimesTables={goTimesTables}
@@ -1345,6 +1413,14 @@ export default function App() {
             onOpenClinic={goClinic}
             onResetProgress={resetProgress}
             onRestoreProgress={restoreProgress}
+          />
+        )}
+
+        {screen.type === "show-pooja" && (
+          <ShowPooja
+            progress={progress}
+            onBack={goHome}
+            onOpenClinic={goClinic}
           />
         )}
 

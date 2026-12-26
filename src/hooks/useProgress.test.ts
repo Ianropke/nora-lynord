@@ -243,5 +243,20 @@ describe("useProgress & validateProgress Hardening Tests", () => {
       expect(result.current.progress.unlockedWorlds).toEqual([1, 2]);
       expect(result.current.progress.hardWords).toEqual(["hvad"]);
     });
+
+    it("accumulates active practice seconds by day and ignores invalid values", () => {
+      const { result } = renderHook(() => useProgress());
+
+      act(() => {
+        result.current.addPracticeSeconds(45);
+        result.current.addPracticeSeconds(30);
+        result.current.addPracticeSeconds(-10);
+        result.current.addPracticeSeconds(0);
+      });
+
+      expect(result.current.progress.totalPracticeSeconds).toBe(75);
+      const dayTotals = Object.values(result.current.progress.practiceSecondsByDate);
+      expect(dayTotals).toEqual([75]);
+    });
   });
 });
